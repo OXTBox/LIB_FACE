@@ -1,0 +1,42 @@
+local tLib, tSarge, tMine, tN1, tN2, tBad, tSeed, tR, tSeg, tTop, tKind, tSheet, tExpr
+put "/home/igame3d/projects/" into tLib
+create stack "lib_face_test"
+set the script of stack "lib_face_test" to textDecode(url ("binfile:" & tLib & "LIB_FACE/livecode/lib_face.livecodescript"), "UTF-8")
+if the result is not empty then return "COMPILE lib_face: " & the result
+start using stack "lib_face_test"
+create stack "lib_map_test"
+set the script of stack "lib_map_test" to textDecode(url ("binfile:" & tLib & "LIB_MAP/livecode/lib_map.livecodescript"), "UTF-8")
+if the result is not empty then return "COMPILE lib_map: " & the result
+start using stack "lib_map_test"
+-- control: the hand-drawn Sarge the game already uses
+put textDecode(url ("binfile:" & tLib & "LIB_GAMES/Vibecode3D_Games/Thrmnlra/Data/Faces/sarge_shout1.txt"), "UTF-8") into tSarge
+replace numToChar(13) with empty in tSarge
+put the number of lines of Map.BlockEdges(tSarge, 10, 6, false) into tN1
+put ck("Sarge file gives segments", tN1 > 0, true) & cr after tLog
+-- the generated sergeant, the way Thrm.MakeFaces would read it
+put textDecode(url ("binfile:" & tLib & "LIB_FACE/samples/sergeant_shout1.txt"), "UTF-8") into tMine
+put Map.BlockEdges(tMine, 10, 6, false) into tSeg
+put the number of lines of tSeg into tN2
+put ck("generated sergeant gives segments", tN2 > 0, true) & cr after tLog
+put ck("a segment is 6 numbers", the number of items of line 1 of tSeg, 6) & cr after tLog
+put 0 into tBad
+repeat with tSeed = 1 to 15
+   put FaceKit.Recipe(tSeed) into tR
+   repeat for each item tExpr in FaceKit.Expressions()
+      if the number of lines of Map.BlockEdges(FaceKit.Grid(tR, tExpr), 10, 6, false) < 10 then add 1 to tBad
+   end repeat
+end repeat
+put ck("15 seeds x 8 expressions all give segments", tBad, 0) & cr after tLog
+put "segments: Sarge file " & tN1 & ", generated sergeant " & tN2 & cr after tLog
+-- contact sheet: every top on a human and a robot (calm), then all expressions of one human
+repeat for each item tKind in "human,robot"
+   repeat for each item tTop in FaceKit.Tops()
+      put "# " & tKind & " top=" & tTop & cr & FaceKit.Grid("kind=" & tKind & cr & "top=" & tTop & cr & "ears=1", "calm") & cr after tSheet
+   end repeat
+end repeat
+put "kind=human" & cr & "top=hair" & cr & "ears=1" into tR
+repeat for each item tExpr in FaceKit.Expressions()
+   put "# human hair " & tExpr & cr & FaceKit.Grid(tR, tExpr) & cr after tSheet
+end repeat
+put tSheet into url ("binfile:" & tLib & "LIB_FACE/samples/contact_sheet.txt")
+return tLog

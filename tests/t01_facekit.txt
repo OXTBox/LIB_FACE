@@ -1,0 +1,51 @@
+local tLib, tR, tG, tSeed, tExpr, tBad, tRow, tRev, tI, tSame, tDiff, tOut, tNames, tName
+put "/home/igame3d/projects/LIB_FACE/" into tLib
+create stack "lib_face_test"
+set the script of stack "lib_face_test" to textDecode(url ("binfile:" & tLib & "livecode/lib_face.livecodescript"), "UTF-8")
+if the result is not empty then return "COMPILE lib_face: " & the result
+start using stack "lib_face_test"
+-- every seed, every expression: 26 rows of 48 chars of 0/1, mirror-symmetric, not blank
+put 0 into tBad
+repeat with tSeed = 1 to 40
+   put FaceKit.Recipe(tSeed) into tR
+   repeat for each item tExpr in FaceKit.Expressions()
+      put FaceKit.Grid(tR, tExpr) into tG
+      if the number of lines of tG is not 26 then add 1 to tBad
+      repeat for each line tRow in tG
+         if the number of chars of tRow is not 48 then add 1 to tBad
+         if tRow is not empty and (replaceText(tRow, "[01]", "") is not empty) then add 1 to tBad
+         put empty into tRev
+         repeat with tI = 48 down to 1
+            put char tI of tRow after tRev
+         end repeat
+         if tRev is not tRow then add 1 to tBad
+      end repeat
+      if "1" is not in tG then add 1 to tBad
+   end repeat
+end repeat
+put ck("shape and symmetry, 40 seeds x 8 expressions", tBad, 0) & cr after tLog
+put ck("same seed, same face", FaceKit.Grid(FaceKit.Recipe(7), "angry") = FaceKit.Grid(FaceKit.Recipe(7), "angry"), true) & cr after tLog
+put ck("a name is a seed", FaceKit.Recipe("Sarge") = FaceKit.Recipe("Sarge"), true) & cr after tLog
+put 0 into tDiff
+repeat with tSeed = 1 to 20
+   if FaceKit.Grid(FaceKit.Recipe(tSeed), "calm") is not FaceKit.Grid(FaceKit.Recipe(tSeed + 1), "calm") then add 1 to tDiff
+end repeat
+put ck("neighbour seeds differ", tDiff, 20) & cr after tLog
+put FaceKit.Recipe(3) into tR
+put ck("expressions differ", FaceKit.Grid(tR, "calm") is not FaceKit.Grid(tR, "angry") and FaceKit.Grid(tR, "shout1") is not FaceKit.Grid(tR, "shout2"), true) & cr after tLog
+put ck("unknown expression = calm", FaceKit.Grid(tR, "zzz") = FaceKit.Grid(tR, "calm"), true) & cr after tLog
+put ck("junk recipe still draws", the number of lines of FaceKit.Grid("headW=999" & cr & "kind=pizza" & cr & "eyeGap=x", "sad"), 26) & cr after tLog
+-- samples: a hand-written sergeant, a robot, and a few seeds
+put "kind=human" & cr & "headW=15" & cr & "headH=9" & cr & "eyeGap=6" & cr & "eyeSize=2" & cr & "eyeY=-2" & cr & "nose=1" & cr & "mouthW=6" & cr & "mouthY=5" & cr & "top=campaign" & cr & "ears=1" into tR
+put tR into url ("binfile:" & tLib & "samples/sergeant.recipe")
+put FaceKit.Grid(tR, "shout1") into url ("binfile:" & tLib & "samples/sergeant_shout1.txt")
+put FaceKit.Grid(tR, "shout2") into url ("binfile:" & tLib & "samples/sergeant_shout2.txt")
+put "kind=robot" & cr & "headW=17" & cr & "headH=10" & cr & "eyeGap=7" & cr & "eyeSize=2" & cr & "eyeY=-3" & cr & "nose=0" & cr & "mouthW=7" & cr & "mouthY=5" & cr & "top=antenna" into tR
+put tR into url ("binfile:" & tLib & "samples/robot.recipe")
+put FaceKit.Sheet(tR) into url ("binfile:" & tLib & "samples/robot_sheet.txt")
+put "Sarge,Claude,Vector,1,2,3" into tNames
+repeat for each item tName in tNames
+   put FaceKit.Sheet(FaceKit.Recipe(tName)) into url ("binfile:" & tLib & "samples/seed_" & tName & "_sheet.txt")
+end repeat
+put FaceKit.Preview(FaceKit.Grid(FaceKit.Recipe("Sarge"), "angry")) & cr after tLog
+return tLog

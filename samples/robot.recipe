@@ -1,0 +1,10 @@
+kind=robot
+headW=17
+headH=10
+eyeGap=7
+eyeSize=2
+eyeY=-3
+nose=0
+mouthW=7
+mouthY=5
+top=antenna

@@ -1,0 +1,1 @@
+LIB_FACE is where we keep all our Human/robot face making procedural systems, editors and library of faces in bitmap, vector, and/or 3D formats.
