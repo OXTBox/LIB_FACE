@@ -1,9 +1,7 @@
 local tLib, tSarge, tMine, tN1, tN2, tBad, tSeed, tR, tSeg, tTop, tKind, tSheet, tExpr
 put "/home/igame3d/projects/" into tLib
-create stack "lib_face_test"
-set the script of stack "lib_face_test" to textDecode(url ("binfile:" & tLib & "LIB_FACE/livecode/lib_face.livecodescript"), "UTF-8")
-if the result is not empty then return "COMPILE lib_face: " & the result
-start using stack "lib_face_test"
+-- the library loads the way a game loads it (a script-only stack file)
+start using stack (tLib & "LIB_FACE/livecode/lib_face.livecodescript")
 create stack "lib_map_test"
 set the script of stack "lib_map_test" to textDecode(url ("binfile:" & tLib & "LIB_MAP/livecode/lib_map.livecodescript"), "UTF-8")
 if the result is not empty then return "COMPILE lib_map: " & the result

@@ -1,9 +1,7 @@
 local tLib, tR, tG, tSeed, tExpr, tBad, tRow, tRev, tI, tSame, tDiff, tOut, tNames, tName
 put "/home/igame3d/projects/LIB_FACE/" into tLib
-create stack "lib_face_test"
-set the script of stack "lib_face_test" to textDecode(url ("binfile:" & tLib & "livecode/lib_face.livecodescript"), "UTF-8")
-if the result is not empty then return "COMPILE lib_face: " & the result
-start using stack "lib_face_test"
+-- the library loads the way a game loads it (a script-only stack file)
+start using stack (tLib & "livecode/lib_face.livecodescript")
 -- every seed, every expression: 26 rows of 48 chars of 0/1, mirror-symmetric, not blank
 put 0 into tBad
 repeat with tSeed = 1 to 40

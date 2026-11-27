@@ -1,3 +1,4 @@
+script "lib_face"
 ######################################################################################
 ## LIBRARY: lib_face   FACEKIT  (26 Nov 2026)
 ## Procedural human and robot faces as 48 x 26 one-bit grids: the same format as
