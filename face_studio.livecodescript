@@ -312,7 +312,7 @@ command FS.Build
    set the tooltip of it to "the grid, its lines in this look and what made it, into Data/Grids/Faces"
    get FS.Button("CopyLines", "Copy lines", "120,528,228,552", "")
    set the tooltip of it to "the segments of this look (x1,y1,x2,y2 in cells) to the clipboard"
-   get FS.Label("Status", "", "10,558,228,700", "", kDim)
+   get FS.Label("Status", FS.KeysText(), "10,558,228,700", "", kDim)
    set the dontWrap of it to false
    -- the stage
    get FS.Make("graphic", "StageBg", kStageL & comma & kStageT & comma & kStageR & comma & kStageB, "")
@@ -344,12 +344,11 @@ command FS.Build
       set the tooltip of it to sOptTable[tOpt]["what"]
       get FS.Make("scrollbar", "Opt_" & tOpt, kRightL & comma & (tY + 18) & comma & kRightR & comma & (tY + 36), "")
       set the tooltip of it to sOptTable[tOpt]["what"]
-      add 42 to tY
+      add 38 to tY
    end repeat
    get FS.Button("Colour", "Colour", kRightL & comma & (tY + 6) & comma & (kRightL + 90) & comma & (tY + 30), "")
    get FS.Button("Glow", "Glow", (kRightL + 95) & comma & (tY + 6) & comma & (kRightL + 185) & comma & (tY + 30), "")
    get FS.Button("Width", "Width", (kRightL + 190) & comma & (tY + 6) & comma & kRightR & comma & (tY + 30), "")
-   get FS.Label("Keys", "R random (Maker, Things)" & cr & "Left / Right: the expression" & cr & "click a look below to take it", kRightL & comma & (tY + 40) & comma & kRightR & comma & (tY + 96), "", kDim)
    -- every look at once
    put 0 into tI
    put (kRightR - kStageL) / 10 into tW
@@ -431,6 +430,10 @@ command FS.BuildThingsPanel
       add 1 to tI
    end repeat
 end FS.BuildThingsPanel
+
+function FS.KeysText
+   return "Keys: 1-9, 0 pick a look. R random (Maker, Things). Left / Right: the expression. Click a look in the strip to take it."
+end FS.KeysText
 
 -- faces/*.txt, then the FaceKit samples that are single grids
 function FS.LibraryNames

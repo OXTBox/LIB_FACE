@@ -15,6 +15,8 @@ the looks to draw them in. Everything can be a face.
 | `presets/` | shared presets: a source + face + look + settings, one name (`FaceKit.PresetSegments`) |
 | `recipe.tsv` | the Maker's face controls (head, chin, eye width/height/distance/slant, mouth, lips) |
 | `OPTIONS.md` | every option a user can set, done and planned |
+| `face_studio.livecodescript` | **Face Studio**: open it in OXT-Beyond. Every source (Library, Maker, Depth, Things, Presets) in every look, with the settings as sliders |
+| `looks.tsv`, `opts.tsv` | the looks and their settings; the Studio builds its controls from them (a new look = one row + one handler in lib_face) |
 | `PLAN.md` | where LIB_FACE is going |
 
 A game takes a preset in one line (same lines on both engines):
