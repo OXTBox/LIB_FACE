@@ -33,7 +33,7 @@ script "lib_face"
 ##   The table looks.tsv (beside livecode/) says what each look is and which opts it uses.
 ##
 ## SOURCES (where a face comes from): a file of faces/ (any size), FaceKit.Grid (the maker),
-##   FaceKit.FromDepth(open, smile) (xt3d's depth face as levels; needs its script in use),
+##   FaceKit.FromDepth(open, smile, detail) (xt3d's depth face as levels; needs its script in use),
 ##   FaceKit.Pareidolia(thing, seed, expression): EVERYTHING CAN BE A FACE: a house, a moon,
 ##   a socket, a cloud, a car, a mug, a tree or a random blob, with two eyes and a mouth cut in.
 ######################################################################################
@@ -646,32 +646,49 @@ end FaceKit.FlipRect
 ---------------------------------------------------------------------------- the depth face
 
 -- xt3d's depth face (demos/xt3d_face.livecodescript, Face.Depth) as a 48 x 26 grid of levels 0-9.
+-- pDetail 0..1 (default 0.85): how much of the head's big round shape is taken away so the
+-- features (sockets, brows, nose, lips) stand out: the depth minus pDetail x a blurred copy.
 -- Needs that script in use; answers empty when it is not.
-function FaceKit.FromDepth pOpen, pSmile
-   local tR, tC, tX, tY, tZ, tMin, tMax, tA, tOut, tRow
+function FaceKit.FromDepth pOpen, pSmile, pDetail
+   local tR, tC, tX, tY, tZ, tMin, tMax, tA, tB, tOut, tRow, tDR, tDC, tSum, tN
    if pOpen is not a number then put 0 into pOpen
    if pSmile is not a number then put 0 into pSmile
-   put 1000000 into tMin
-   put -1000000 into tMax
+   if pDetail is not a number then put 0.85 into pDetail
    try
       repeat with tR = 1 to kFaceH
          put 1 - 2 * (tR - 0.5) / kFaceH into tY
          repeat with tC = 1 to kFaceW
             put -1.6 + 3.2 * (tC - 0.5) / kFaceW into tX
-            put Face.Depth(tX, tY, pOpen, pSmile) into tZ
-            put tZ into tA[tR][tC]
-            put min(tMin, tZ) into tMin
-            put max(tMax, tZ) into tMax
+            put Face.Depth(tX, tY, pOpen, pSmile) into tA[tR][tC]
          end repeat
       end repeat
    catch tErr
       return empty
    end try
+   put 1000000 into tMin
+   put -1000000 into tMax
+   repeat with tR = 1 to kFaceH
+      repeat with tC = 1 to kFaceW
+         -- a 7 x 7 blur, cut at the edges
+         put 0 into tSum
+         put 0 into tN
+         repeat with tDR = max(1, tR - 3) to min(kFaceH, tR + 3)
+            repeat with tDC = max(1, tC - 3) to min(kFaceW, tC + 3)
+               add tA[tDR][tDC] to tSum
+               add 1 to tN
+            end repeat
+         end repeat
+         put tA[tR][tC] - pDetail * tSum / tN into tZ
+         put tZ into tB[tR][tC]
+         put min(tMin, tZ) into tMin
+         put max(tMax, tZ) into tMax
+      end repeat
+   end repeat
    if tMax <= tMin then put tMin + 1 into tMax
    repeat with tR = 1 to kFaceH
       put empty into tRow
       repeat with tC = 1 to kFaceW
-         put round(9 * (tA[tR][tC] - tMin) / (tMax - tMin)) after tRow
+         put round(9 * (tB[tR][tC] - tMin) / (tMax - tMin)) after tRow
       end repeat
       put tRow & cr after tOut
    end repeat
