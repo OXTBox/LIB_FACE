@@ -1024,7 +1024,7 @@ end FaceKit.Mirror
 -- The face's SKIN as a grid of lines; its FEATURES (eyes, brows, nose, mouth) cut out, each with
 -- its own smooth outline; the head one smooth outline. Which cells are skin:
 --   inside = every cell the outside cannot reach through unlit cells (the outside starts at the
---            grid's edge). The lit cells joined to the outside's edge are the head's rim (skin).
+--            grid's edge). The lit cells right against the outside are the head's rim (skin).
 --   If most other inside cells are unlit (an outline face: the maker's, the TTRPG faces), the
 --   unlit ones are skin and the lit ones are features. If most are lit (a solid thing: a socket,
 --   a moon), the lit ones are skin and the holes are features.
@@ -1056,28 +1056,12 @@ function FaceKit.LookMesh pV, pRows, pCols, pLevel, pStep, pBulge
          put tNR & comma & tNC & cr after tQ
       end repeat
    end repeat
-   -- the rim: lit cells joined (through lit cells) to a lit cell that touches the outside
-   put empty into tQ
+   -- the rim: lit cells right against the outside (one cell deep, so a brow or an eye that
+   -- touches the head's outline stays a feature; a thick outline gets a second line inside)
    repeat with tR = 1 to pRows
       repeat with tC = 1 to pCols
          if not tLit[tR][tC] then next repeat
-         if FaceKit.MeshTouchesOut(tOut, tR, tC, pRows, pCols) then
-            put true into tLitRim[tR][tC]
-            put tR & comma & tC & cr after tQ
-         end if
-      end repeat
-   end repeat
-   put 1 into tI
-   repeat while tI <= the number of lines of tQ
-      put line tI of tQ into tCell
-      add 1 to tI
-      repeat for each item tD in "-1 0,1 0,0 -1,0 1"
-         put item 1 of tCell + word 1 of tD into tNR
-         put item 2 of tCell + word 2 of tD into tNC
-         if tNR < 1 or tNR > pRows or tNC < 1 or tNC > pCols then next repeat
-         if tLitRim[tNR][tNC] is true or not tLit[tNR][tNC] then next repeat
-         put true into tLitRim[tNR][tNC]
-         put tNR & comma & tNC & cr after tQ
+         if FaceKit.MeshTouchesOut(tOut, tR, tC, pRows, pCols) then put true into tLitRim[tR][tC]
       end repeat
    end repeat
    -- an outline face or a solid thing?
