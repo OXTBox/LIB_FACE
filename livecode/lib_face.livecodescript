@@ -28,10 +28,13 @@ script "lib_face"
 ## LOOKS (raw lines; every look answers line segments, so any engine can draw them):
 ##   FaceKit.Looks()                       blocks,lean,smooth,scan,columns,stitch,plus,halftone,hatch,ridges,joins
 ##     (joins = every lit cell a point, joined to its lit neighbours: pixel art as strokes)
+##     (mesh = the skin as a grid of clean lines, eyes/nose/mouth cut out with their own outlines,
+##      the head one smooth outline; step = cells between grid lines, bulge = rounded like a head)
 ##   FaceKit.Segments(grid, look, opts)    one segment a line: x1,y1,x2,y2 in cells (0,0 = top left, y down)
 ##     opts (array, all optional): level 0.05..1 (0.5)  size 0.1..1 (0.8)  jitter 0..0.5 (0)
 ##                                 rise 0..3 (1.2, ridges)  bands 1..8 (1, smooth)  seed (any; the jitter's)
 ##                                 mirror 0 off | 1 the left half, mirrored | 2 the right half, mirrored
+##                                 step 1..4 (2, mesh)  bulge 0..1 (0.5, mesh)
 ##   FaceKit.Mirror(grid, side)            side left | right: that half copied onto the other, flipped
 ##   The table looks.tsv (beside livecode/) says what each look is and which opts it uses.
 ##
@@ -47,7 +50,7 @@ constant kFaceCY = 15        -- the centre row of the head
 constant kFaceExpressions = "calm,happy,angry,sad,surprised,blink,shout1,shout2"
 constant kFaceTops = "none,hair,cap,campaign,antenna"
 
-constant kFaceLooks = "blocks,lean,smooth,scan,columns,stitch,plus,halftone,hatch,ridges,joins"
+constant kFaceLooks = "mesh,blocks,lean,smooth,scan,columns,stitch,plus,halftone,hatch,ridges,joins"
 constant kFaceThings = "house,moon,socket,cloud,car,mug,tree,blob"
 constant kFaceThingExpr = "calm,happy,sad,surprised,angry"
 
@@ -736,6 +739,9 @@ function FaceKit.Segments pGrid, pLook, pOpts
       case "columns"
          put FaceKit.LookRuns(tV, tRows, tCols, tLevel, "columns") into tOut
          break
+      case "mesh"
+         put FaceKit.LookMesh(tV, tRows, tCols, tLevel, round(FaceKit.Opt(pOpts, "step", 1, 4, 2)), FaceKit.Opt(pOpts, "bulge", 0, 1, 0.5)) into tOut
+         break
       case "joins"
          put FaceKit.LookJoins(tV, tRows, tCols, tLevel) into tOut
          break
@@ -1012,3 +1018,166 @@ function FaceKit.Mirror pGrid, pSide
    delete the last char of tOut
    return tOut
 end FaceKit.Mirror
+
+---------------------------------------------------------------------------- the mesh look
+
+-- The face's SKIN as a grid of lines; its FEATURES (eyes, brows, nose, mouth) cut out, each with
+-- its own smooth outline; the head one smooth outline. Which cells are skin:
+--   inside = every cell the outside cannot reach through unlit cells (the outside starts at the
+--            grid's edge). The lit cells joined to the outside's edge are the head's rim (skin).
+--   If most other inside cells are unlit (an outline face: the maker's, the TTRPG faces), the
+--   unlit ones are skin and the lit ones are features. If most are lit (a solid thing: a socket,
+--   a moon), the lit ones are skin and the holes are features.
+-- Grid lines run through the cell centres every pStep cells and stop where the outlines cross
+-- (halfway to the next cell), so lines and outlines meet cleanly.
+function FaceKit.LookMesh pV, pRows, pCols, pLevel, pStep, pBulge
+   local tLit, tOut, tR, tC, tQ, tI, tCell, tNR, tNC, tD, tInside, tRim, tSkin, tFeat, tNLit, tNDark, tSkinLit
+   local tSegs, tMinR, tMaxR, tMinC, tMaxC, tLine, tLitRim
+   -- lit cells, and the outside: flood from the edge through unlit cells
+   repeat with tR = 1 to pRows
+      repeat with tC = 1 to pCols
+         put FaceKit.Lit(pV, tR, tC, pLevel) into tLit[tR][tC]
+         if (tR = 1 or tR = pRows or tC = 1 or tC = pCols) and not tLit[tR][tC] then
+            put true into tOut[tR][tC]
+            put tR & comma & tC & cr after tQ
+         end if
+      end repeat
+   end repeat
+   put 1 into tI
+   repeat while tI <= the number of lines of tQ
+      put line tI of tQ into tCell
+      add 1 to tI
+      repeat for each item tD in "-1 0,1 0,0 -1,0 1"
+         put item 1 of tCell + word 1 of tD into tNR
+         put item 2 of tCell + word 2 of tD into tNC
+         if tNR < 1 or tNR > pRows or tNC < 1 or tNC > pCols then next repeat
+         if tOut[tNR][tNC] is true or tLit[tNR][tNC] then next repeat
+         put true into tOut[tNR][tNC]
+         put tNR & comma & tNC & cr after tQ
+      end repeat
+   end repeat
+   -- the rim: lit cells joined (through lit cells) to a lit cell that touches the outside
+   put empty into tQ
+   repeat with tR = 1 to pRows
+      repeat with tC = 1 to pCols
+         if not tLit[tR][tC] then next repeat
+         if FaceKit.MeshTouchesOut(tOut, tR, tC, pRows, pCols) then
+            put true into tLitRim[tR][tC]
+            put tR & comma & tC & cr after tQ
+         end if
+      end repeat
+   end repeat
+   put 1 into tI
+   repeat while tI <= the number of lines of tQ
+      put line tI of tQ into tCell
+      add 1 to tI
+      repeat for each item tD in "-1 0,1 0,0 -1,0 1"
+         put item 1 of tCell + word 1 of tD into tNR
+         put item 2 of tCell + word 2 of tD into tNC
+         if tNR < 1 or tNR > pRows or tNC < 1 or tNC > pCols then next repeat
+         if tLitRim[tNR][tNC] is true or not tLit[tNR][tNC] then next repeat
+         put true into tLitRim[tNR][tNC]
+         put tNR & comma & tNC & cr after tQ
+      end repeat
+   end repeat
+   -- an outline face or a solid thing?
+   put 0 into tNLit
+   put 0 into tNDark
+   repeat with tR = 1 to pRows
+      repeat with tC = 1 to pCols
+         if tOut[tR][tC] is true then next repeat
+         if tLit[tR][tC] then
+            if tLitRim[tR][tC] is not true then
+               add 1 to tNLit
+            end if
+         else
+            add 1 to tNDark
+         end if
+      end repeat
+   end repeat
+   put (tNLit > tNDark) into tSkinLit
+   -- a solid thing: all its lit cells are skin, not only the rim
+   put 1000 into tMinR
+   put 0 into tMaxR
+   put 1000 into tMinC
+   put 0 into tMaxC
+   repeat with tR = 1 to pRows
+      repeat with tC = 1 to pCols
+         if tOut[tR][tC] is true then
+            put 0 into tInside[tR][tC]
+            put 0 into tFeat[tR][tC]
+            put false into tSkin[tR][tC]
+            next repeat
+         end if
+         put 1 into tInside[tR][tC]
+         put min(tMinR, tR) into tMinR
+         put max(tMaxR, tR) into tMaxR
+         put min(tMinC, tC) into tMinC
+         put max(tMaxC, tC) into tMaxC
+         if tLitRim[tR][tC] is true or (tLit[tR][tC] is tSkinLit) then
+            put true into tSkin[tR][tC]
+            put 0 into tFeat[tR][tC]
+         else
+            put false into tSkin[tR][tC]
+            put 1 into tFeat[tR][tC]
+         end if
+      end repeat
+   end repeat
+   if tMaxR = 0 then return empty
+   -- the head's outline and every feature's outline
+   put FaceKit.LookSmooth(tInside, pRows, pCols, 0.5) into tSegs
+   put FaceKit.LookSmooth(tFeat, pRows, pCols, 0.5) after tSegs
+   -- the grid: a piece a cell, so the bulge can bend the lines
+   repeat with tR = 1 to pRows
+      repeat with tC = 1 to pCols
+         if not tSkin[tR][tC] then next repeat
+         if (tR - tMinR) mod pStep = 0 then
+            if tSkin[tR][tC + 1] is true then
+               put FaceKit.Seg(tC - 0.5, tR - 0.5, tC + 0.5, tR - 0.5) after tSegs
+            else
+               put FaceKit.Seg(tC - 0.5, tR - 0.5, tC, tR - 0.5) after tSegs
+            end if
+            if tSkin[tR][tC - 1] is not true then put FaceKit.Seg(tC - 1, tR - 0.5, tC - 0.5, tR - 0.5) after tSegs
+         end if
+         if (tC - tMinC) mod pStep = 0 then
+            if tSkin[tR + 1][tC] is true then
+               put FaceKit.Seg(tC - 0.5, tR - 0.5, tC - 0.5, tR + 0.5) after tSegs
+            else
+               put FaceKit.Seg(tC - 0.5, tR - 0.5, tC - 0.5, tR) after tSegs
+            end if
+            if tSkin[tR - 1][tC] is not true then put FaceKit.Seg(tC - 0.5, tR - 1, tC - 0.5, tR - 0.5) after tSegs
+         end if
+      end repeat
+   end repeat
+   if pBulge > 0 then
+      put FaceKit.Bulge(tSegs, (tMinC + tMaxC - 1) / 2, (tMinR + tMaxR - 1) / 2, (tMaxC - tMinC + 1) / 2, (tMaxR - tMinR + 1) / 2, pBulge) into tSegs
+   end if
+   return tSegs
+end FaceKit.LookMesh
+
+function FaceKit.MeshTouchesOut pOut, pR, pC, pRows, pCols
+   if pR = 1 or pR = pRows or pC = 1 or pC = pCols then return true
+   return pOut[pR - 1][pC] is true or pOut[pR + 1][pC] is true or pOut[pR][pC - 1] is true or pOut[pR][pC + 1] is true
+end FaceKit.MeshTouchesOut
+
+-- bends the drawing as if it lay on a rounded head: the middle swells, the sides crowd, and the
+-- lines across droop toward the sides above the middle and lift below it (pAmount 0..1)
+function FaceKit.Bulge pSegs, pCX, pCY, pHW, pHH, pAmount
+   local tLine, tOut
+   repeat for each line tLine in pSegs
+      put FaceKit.BulgePoint(item 1 of tLine, item 2 of tLine, pCX, pCY, pHW, pHH, pAmount) & comma & \
+            FaceKit.BulgePoint(item 3 of tLine, item 4 of tLine, pCX, pCY, pHW, pHH, pAmount) & cr after tOut
+   end repeat
+   return tOut
+end FaceKit.Bulge
+
+function FaceKit.BulgePoint pX, pY, pCX, pCY, pHW, pHH, pAmount
+   local tU, tV, tU2, tV2
+   put max(-1, min(1, (pX - pCX) / pHW)) into tU
+   put max(-1, min(1, (pY - pCY) / pHH)) into tV
+   put (1 - pAmount) * tU + pAmount * sin(tU * pi / 2) into tU2
+   put (1 - pAmount) * tV + pAmount * sin(tV * pi / 2) into tV2
+   put tV2 - pAmount * 0.12 * tU2 * tU2 * tV2 into tV2
+   put tV2 + pAmount * 0.10 * tU2 * tU2 * (1 - abs(tV2)) into tV2
+   return (pCX + tU2 * pHW) & comma & (pCY + tV2 * pHH)
+end FaceKit.BulgePoint
