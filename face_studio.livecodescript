@@ -140,7 +140,7 @@ end FS.ReadTables
 
 command FS.Defaults
    local tOpt
-   put "lean" into sLook
+   put "mesh" into sLook
    put "Sarge" into sSeed
    put "human" into sKind
    put "campaign" into sTop
@@ -346,9 +346,11 @@ command FS.Build
       set the tooltip of it to sOptTable[tOpt]["what"]
       add 34 to tY
    end repeat
-   get FS.Button("Colour", "Colour", kRightL & comma & (tY + 6) & comma & (kRightL + 90) & comma & (tY + 30), "")
-   get FS.Button("Glow", "Glow", (kRightL + 95) & comma & (tY + 6) & comma & (kRightL + 185) & comma & (tY + 30), "")
-   get FS.Button("Width", "Width", (kRightL + 190) & comma & (tY + 6) & comma & kRightR & comma & (tY + 30), "")
+   -- the sliders are placed per look (FS.PlaceOpts); the buttons stay under the most a look uses
+   put 492 into tY
+   get FS.Button("Colour", "Colour", kRightL & comma & tY & comma & (kRightL + 90) & comma & (tY + 24), "")
+   get FS.Button("Glow", "Glow", (kRightL + 95) & comma & tY & comma & (kRightL + 185) & comma & (tY + 24), "")
+   get FS.Button("Width", "Width", (kRightL + 190) & comma & tY & comma & kRightR & comma & (tY + 24), "")
    -- every look at once
    put 0 into tI
    put (kRightR - kStageL) / the number of items of FaceKit.Looks() into tW
@@ -495,14 +497,8 @@ command FS.SyncControls
    set the thumbPosition of scrollbar "DepthSmile" to round((sSmile + 1) * 500)
    set the hilitedLine of field "LookList" to itemOffset(sLook, FaceKit.Looks())
    set the text of field "LookWhat" to sLookTable[sLook]["what"]
+   FS.PlaceOpts
    repeat for each line tOpt in sOptTable["_order"]
-      put (tOpt is among the items of sLookTable[sLook]["opts"]) into tOn
-      set the enabled of scrollbar ("Opt_" & tOpt) to tOn
-      if tOn then
-         set the textColor of field ("OptL_" & tOpt) to kText
-      else
-         set the textColor of field ("OptL_" & tOpt) to kBorder
-      end if
       set the thumbPosition of scrollbar ("Opt_" & tOpt) to FS.OptToThumb(tOpt, sOpts[tOpt])
       set the text of field ("OptL_" & tOpt) to tOpt && FS.Num(sOpts[tOpt])
    end repeat
@@ -518,6 +514,22 @@ command FS.SyncControls
    end repeat
    unlock messages
 end FS.SyncControls
+
+-- only the settings this look uses, one under another
+command FS.PlaceOpts
+   local tOpt, tY, tOn
+   put 280 into tY
+   repeat for each line tOpt in sOptTable["_order"]
+      put (tOpt is among the items of sLookTable[sLook]["opts"]) into tOn
+      set the visible of field ("OptL_" & tOpt) to tOn
+      set the visible of scrollbar ("Opt_" & tOpt) to tOn
+      if tOn then
+         set the topLeft of field ("OptL_" & tOpt) to kRightL & comma & tY
+         set the topLeft of scrollbar ("Opt_" & tOpt) to kRightL & comma & (tY + 18)
+         add 34 to tY
+      end if
+   end repeat
+end FS.PlaceOpts
 
 function FS.Num pV
    if pV is not a number then return pV
