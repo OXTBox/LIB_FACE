@@ -55,6 +55,10 @@ step 5 joins a recipe to the depth face.
     xt3d's **depth face** as a source. Tables `looks.tsv`, `opts.tsv`.
 0c. **Face Studio** (done 26 Nov, branch face-studio, waits for his look): one window, a
     control set per source and per look, built from the tables; seen in OXT-Beyond.
+0c2. **mesh look** (27 Nov, owner's reference `LIB_LLMOUT/Read/LIB_FACE/gridhead1.png`): the skin a
+    grid of clean lines, features cut out with their own outlines, bulge; plus **mirror** (every
+    look) and **joins** (pixel art as points + edges). Next for mesh: a taller head shape for the
+    maker, double outlines round features, a finer grid on 48 x 26 faces, "thin first" for joins.
 0d. Next looks to try: glyphs (characters as cells), circles, isometric lift, mirrored
     halves (wild symmetry), "find a face" in noise or in a level map; faces on 3D objects.
 1. **Face Lab card** in Vibecode3D_Games (next): seed field, Random button, expression
