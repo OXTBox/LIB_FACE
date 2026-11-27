@@ -49,8 +49,14 @@ step 5 joins a recipe to the depth face.
 ## "everything can be a face", and raw lines are only the first look)
 
 0. **Library**: INDEX.md + `faces/` (done 26 Nov). Keep adding every face we find.
-0b. **Face Studio**: a window with one control set per method (library, maker, depth face,
-    pareidolia) and per look (line styles), all built from a table (`looks.tsv`).
+0b. **Looks** (done 26 Nov, main): 10 line looks (blocks, lean, smooth + contour bands, scan,
+    columns, stitch, plus, halftone, hatch, ridges) + jitter; faces may hold levels 0-9;
+    **pareidolia** (house, moon, socket, cloud, car, mug, tree, blob with a face cut in);
+    xt3d's **depth face** as a source. Tables `looks.tsv`, `opts.tsv`.
+0c. **Face Studio** (done 26 Nov, branch face-studio, waits for his look): one window, a
+    control set per source and per look, built from the tables; seen in OXT-Beyond.
+0d. Next looks to try: glyphs (characters as cells), circles, isometric lift, mirrored
+    halves (wild symmetry), "find a face" in noise or in a level map; faces on 3D objects.
 1. **Face Lab card** in Vibecode3D_Games (next): seed field, Random button, expression
    keys 1-8, the face as raised blocks like Play.Face, and Save, which writes a `.recipe` and
    its grids. Same card later on xt3d.
