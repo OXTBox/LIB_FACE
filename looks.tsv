@@ -1,7 +1,7 @@
 look	what	opts
 blocks	every lit cell as a square (the raw block lines)	level,size,jitter
 lean	only where lit meets dark, straight runs joined	level,jitter
-smooth	a smooth outline through the cell centres (marching squares); levels blend	level,jitter
+smooth	a smooth outline through the cell centres (marching squares); bands > 1 = a contour map	level,bands,jitter
 scan	lit cells as horizontal scan lines	level,jitter
 columns	lit cells as vertical lines	level,jitter
 stitch	an X in every lit cell (cross stitch)	level,size,jitter

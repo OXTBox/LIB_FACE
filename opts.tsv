@@ -3,3 +3,4 @@ level	0.05	1	0.5	how bright a cell must be to count as lit
 size	0.1	1	0.8	the size of each cell's mark
 jitter	0	0.5	0	moves every line end a little: hand drawn
 rise	0	3	1.2	how high a bright cell lifts its ridge line
+bands	1	8	1	smooth: how many outlines, a contour map of the levels

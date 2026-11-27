@@ -29,7 +29,7 @@ script "lib_face"
 ##   FaceKit.Looks()                       blocks,lean,smooth,scan,columns,stitch,plus,halftone,hatch,ridges
 ##   FaceKit.Segments(grid, look, opts)    one segment a line: x1,y1,x2,y2 in cells (0,0 = top left, y down)
 ##     opts (array, all optional): level 0.05..1 (0.5)  size 0.1..1 (0.8)  jitter 0..0.5 (0)
-##                                 rise 0..3 (1.2, ridges)  seed (any; the jitter's)
+##                                 rise 0..3 (1.2, ridges)  bands 1..8 (1, smooth)  seed (any; the jitter's)
 ##   The table looks.tsv (beside livecode/) says what each look is and which opts it uses.
 ##
 ## SOURCES (where a face comes from): a file of faces/ (any size), FaceKit.Grid (the maker),
@@ -704,7 +704,7 @@ end FaceKit.Looks
 
 -- the face in a look: one segment a line, x1,y1,x2,y2 in cells (0,0 = the grid's top left, y down)
 function FaceKit.Segments pGrid, pLook, pOpts
-   local tV, tRows, tCols, tLevel, tSize, tOut
+   local tV, tRows, tCols, tLevel, tSize, tOut, tBands, tK
    put FaceKit.Values(pGrid, tRows, tCols) into tV
    put FaceKit.Opt(pOpts, "level", 0.05, 1, 0.5) into tLevel
    put FaceKit.Opt(pOpts, "size", 0.1, 1, 0.8) into tSize
@@ -713,7 +713,11 @@ function FaceKit.Segments pGrid, pLook, pOpts
          put FaceKit.LookLean(tV, tRows, tCols, tLevel) into tOut
          break
       case "smooth"
-         put FaceKit.LookSmooth(tV, tRows, tCols, tLevel) into tOut
+         -- bands > 1: several outlines, at level x 1/bands, 2/bands .. 1 (a contour map)
+         put round(FaceKit.Opt(pOpts, "bands", 1, 8, 1)) into tBands
+         repeat with tK = 1 to tBands
+            put FaceKit.LookSmooth(tV, tRows, tCols, max(0.05, tLevel * tK / tBands)) after tOut
+         end repeat
          break
       case "scan"
          put FaceKit.LookRuns(tV, tRows, tCols, tLevel, "rows") into tOut
