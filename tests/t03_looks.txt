@@ -1,0 +1,49 @@
+local tP, tSrc, tName, tGrid, tLook, tSegs, tBad, tLine, tCount, tOpts, tThing, tExpr, tDepth, tA, tB, tFiles, tF
+put "/home/igame3d/projects/" into tP
+create stack "lib_face_test"
+set the script of stack "lib_face_test" to textDecode(url ("binfile:" & tP & "LIB_FACE/livecode/lib_face.livecodescript"), "UTF-8")
+if the result is not empty then return "COMPILE lib_face: " & the result
+start using stack "lib_face_test"
+start using stack (tP & "xt3D_Raylib_Livecode_Bridge/demos/xt3d_face.livecodescript")
+-- sources: every library face, the maker, every thing, the depth face
+put files(tP & "LIB_FACE/faces") into tFiles
+repeat for each line tF in tFiles
+   put textDecode(url ("binfile:" & tP & "LIB_FACE/faces/" & tF), "UTF-8") into tSrc["file " & tF]
+end repeat
+put FaceKit.Grid(FaceKit.Recipe("Sarge"), "angry") into tSrc["maker"]
+repeat for each item tThing in FaceKit.Things()
+   repeat for each item tExpr in FaceKit.ThingExpressions()
+      put FaceKit.Pareidolia(tThing, 1, tExpr) into tSrc[tThing && tExpr]
+   end repeat
+end repeat
+put FaceKit.FromDepth(0.3, 0.5) into tDepth
+put ck("depth face is 26 rows", the number of lines of tDepth, 26) & cr after tLog
+put ck("depth face has levels", ("9" is in tDepth) and ("0" is in tDepth) and ("5" is in tDepth), true) & cr after tLog
+put tDepth into tSrc["depth"]
+put 0 into tBad
+put 0 into tCount
+put 0.2 into tOpts["jitter"]
+put 7 into tOpts["seed"]
+repeat for each key tName in tSrc
+   repeat for each item tLook in FaceKit.Looks()
+      put FaceKit.Segments(tSrc[tName], tLook, tOpts) into tSegs
+      if the number of lines of tSegs < 4 then
+         add 1 to tBad
+         put "few: " & tName & " / " & tLook & " " & the number of lines of tSegs & cr after tLog
+      end if
+      repeat for each line tLine in tSegs
+         add 1 to tCount
+         if the number of items of tLine is not 4 then add 1 to tBad
+         if not (item 1 of tLine is a number and item 2 of tLine is a number and item 3 of tLine is a number and item 4 of tLine is a number) then add 1 to tBad
+      end repeat
+   end repeat
+end repeat
+put ck("every source x every look gives segments of 4 numbers", tBad, 0) & cr after tLog
+put "sources " & the number of lines of the keys of tSrc & ", segments " & tCount & cr after tLog
+put ck("same seed, same jitter", FaceKit.Segments(tSrc["maker"], "lean", tOpts) = FaceKit.Segments(tSrc["maker"], "lean", tOpts), true) & cr after tLog
+put ck("things differ by expression", FaceKit.Pareidolia("house", 1, "happy") is not FaceKit.Pareidolia("house", 1, "sad"), true) & cr after tLog
+put ck("lean is fewer lines than blocks", the number of lines of FaceKit.Segments(tSrc["maker"], "lean") < the number of lines of FaceKit.Segments(tSrc["maker"], "blocks"), true) & cr after tLog
+put FaceKit.Preview(FaceKit.Pareidolia("house", 1, "happy")) & cr & cr after tLog
+put FaceKit.Preview(FaceKit.Pareidolia("socket", 1, "surprised")) & cr & cr after tLog
+put tDepth & cr after tLog
+return tLog

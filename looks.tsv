@@ -1,0 +1,11 @@
+look	what	opts
+blocks	every lit cell as a square (the raw block lines)	level,size,jitter
+lean	only where lit meets dark, straight runs joined	level,jitter
+smooth	a smooth outline through the cell centres (marching squares); levels blend	level,jitter
+scan	lit cells as horizontal scan lines	level,jitter
+columns	lit cells as vertical lines	level,jitter
+stitch	an X in every lit cell (cross stitch)	level,size,jitter
+plus	a + in every lit cell	level,size,jitter
+halftone	a diamond in every cell, as big as its value	size,jitter
+hatch	diagonal hatching, doubled where bright	level,jitter
+ridges	one line a row, lifted by each cell (ridge plot)	rise,jitter
