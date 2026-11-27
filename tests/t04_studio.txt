@@ -29,11 +29,19 @@ repeat for each item tLook in FaceKit.Looks()
 end repeat
 put ck("every thumbnail drawn", tBad, 0) & cr after tLog
 send "mouseUp" to button "Src_Maker" of stack tS
+put the label of button "Kind" of stack tS & "/" & the label of button "Top" of stack tS into tPts
 send "mouseUp" to button "Kind" of stack tS
 send "mouseUp" to button "Top" of stack tS
 send "mouseUp" to button "Expr_happy" of stack tS
+put ck("maker buttons change", the label of button "Kind" of stack tS & "/" & the label of button "Top" of stack tS is not tPts, true) & cr after tLog
+put the points of graphic "FaceLines" of stack tS into tPts
+send "scrollbarDrag 1000" to scrollbar "R_slant" of stack tS
+put ck("slant slider", field "RL_slant" of stack tS, "slant 2") & cr after tLog
+put ck("slant slider redraws", the points of graphic "FaceLines" of stack tS is not tPts, true) & cr after tLog
+send "scrollbarDrag 500" to scrollbar "R_chin" of stack tS
+put ck("chin slider", field "RL_chin" of stack tS, "chin 0.5") & cr after tLog
+put ck("recipe has the sliders", ("slant=2" is in FS_Recipe(tS)) and ("chin=0.5" is in FS_Recipe(tS)), true) & cr after tLog
 send "mouseUp" to button "Random" of stack tS
-put ck("maker buttons", the label of button "Kind" of stack tS & "/" & the label of button "Top" of stack tS, "robot/antenna") & cr after tLog
 put field "StageInfo" of stack tS & cr after tLog
 send "mouseUp" to button "Src_Things" of stack tS
 set the hilitedLine of field "ThingList" of stack tS to 2
@@ -45,4 +53,19 @@ send "mouseUp" to button "Width" of stack tS
 put ck("glow off", the visible of graphic "FaceGlow" of stack tS, false) & cr after tLog
 send "scrollbarDrag 900" to scrollbar "Opt_jitter" of stack tS
 put ck("jitter slider", field "OptL_jitter" of stack tS, "jitter 0.45") & cr after tLog
+-- presets
+send "mouseUp" to button "Src_Presets" of stack tS
+put ck("presets listed", the number of lines of field "PresetList" of stack tS >= 4, true) & cr after tLog
+set the hilitedLine of field "PresetList" of stack tS to lineOffset("mesh_mask", field "PresetList" of stack tS)
+send "mouseUp" to field "PresetList" of stack tS
+put ck("mesh_mask preset: maker in mesh", word 1 of field "StageInfo" of stack tS && word 2 of field "StageInfo" of stack tS, "maker_mask_calm mesh") & cr after tLog
+put ck("preset sets the sliders", field "OptL_rings" of stack tS & "/" & field "RL_lips" of stack tS, "rings 2.00/lips 2") & cr after tLog
+put ck("preset draws as the library does", the number of lines of the points of graphic "FaceLines" of stack tS + 1, 3 * the number of lines of FaceKit.PresetSegments(url ("file:/home/igame3d/projects/LIB_FACE/presets/mesh_mask.preset.txt"), "/home/igame3d/projects/LIB_FACE")) & cr after tLog
+set the hilitedLine of field "PresetList" of stack tS to lineOffset("alien_mask", field "PresetList" of stack tS)
+send "mouseUp" to field "PresetList" of stack tS
+put ck("alien_mask preset: depth smooth", word 2 of field "StageInfo" of stack tS, "smooth") & cr after tLog
 return tLog
+--HANDLERS--
+function FS_Recipe pS
+   return value("FS.Recipe()", stack pS)
+end FS_Recipe

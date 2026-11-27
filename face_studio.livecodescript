@@ -8,6 +8,9 @@ script "face_studio"
 ##          Maker    FaceKit's recipe: seed, human/robot, hat, 8 expressions
 ##          Depth    xt3d's 3D depth face: mouth open, smile (levels 0-9)
 ##          Things   pareidolia: a house, a moon, a socket ... with a face cut in
+##          Presets  a saved mix of source, face, look and settings (LIB_FACE/presets + your own)
+##        The Maker's face controls (head, chin, eye width/height/distance/slant, mouth, lips)
+##        are sliders built from recipe.tsv
 ## MIDDLE the face, big, in the chosen LOOK
 ## RIGHT  LOOK: the 10 line looks (looks.tsv) and their settings (opts.tsv, sliders built from
 ##        the table), colour, glow, line width
@@ -32,7 +35,7 @@ constant kRightL = 910
 constant kRightR = 1190
 constant kThumbT = 532
 constant kThumbB = 700
-constant kSources = "Library,Maker,Depth,Things"
+constant kSources = "Library,Maker,Depth,Things,Presets"
 constant kColours = "124,255,124|64,224,255|255,190,64|255,90,220|235,235,240"
 constant kColourNames = "green,cyan,amber,magenta,white"
 constant kBg = "15,9,21"
@@ -46,7 +49,7 @@ constant kPick = "60,100,160"
 
 local sBuilt, sSource, sLook, sOpts, sOptTable, sLookTable, sGrid, sName
 local sSeed, sKind, sTop, sExpr, sThing, sThingSeed, sOpen, sSmile, sColour, sGlow, sWidth
-local sThumbMsg, sHasDepth, sUserFolder
+local sThumbMsg, sHasDepth, sUserFolder, sRecipe, sRecipeTable
 
 -------------------------------------------------------------------- open and close
 
@@ -136,6 +139,15 @@ command FS.ReadTables
       put item 5 of tLine into sOptTable[item 1 of tLine]["what"]
       put item 1 of tLine & cr after sOptTable["_order"]
    end repeat
+   put empty into sRecipeTable
+   repeat for each line tLine in textDecode(url ("binfile:" & FS.Folder() & "/recipe.tsv"), "UTF-8")
+      replace numToChar(13) with empty in tLine
+      if tLine is empty or item 1 of tLine is "key" then next repeat
+      put item 2 of tLine into sRecipeTable[item 1 of tLine]["min"]
+      put item 3 of tLine into sRecipeTable[item 1 of tLine]["max"]
+      put item 4 of tLine into sRecipeTable[item 1 of tLine]["what"]
+      put item 1 of tLine & cr after sRecipeTable["_order"]
+   end repeat
 end FS.ReadTables
 
 command FS.Defaults
@@ -144,6 +156,7 @@ command FS.Defaults
    put "Sarge" into sSeed
    put "human" into sKind
    put "campaign" into sTop
+   FS.SeedRecipe
    put "angry" into sExpr
    put "house" into sThing
    put 1 into sThingSeed
@@ -299,18 +312,21 @@ command FS.Build
    get FS.Label("SourceHead", "SOURCE", "10,30,228,48", "", kDim)
    put 0 into tI
    repeat for each item tSrc in kSources
-      put 10 + (tI mod 2) * 110 into tX
-      put 50 + (tI div 2) * 28 into tY
-      get FS.Button("Src_" & tSrc, tSrc, tX & comma & tY & comma & (tX + 108) & comma & (tY + 24), "")
+      put 10 + (tI mod 3) * 73 into tX
+      put 50 + (tI div 3) * 28 into tY
+      get FS.Button("Src_" & tSrc, tSrc, tX & comma & tY & comma & (tX + 71) & comma & (tY + 24), "")
       add 1 to tI
    end repeat
    FS.BuildLibraryPanel
    FS.BuildMakerPanel
    FS.BuildDepthPanel
    FS.BuildThingsPanel
-   get FS.Button("SaveFace", "Save face", "10,528,118,552", "")
+   FS.BuildPresetsPanel
+   get FS.Button("SaveFace", "Save face", "10,528,80,552", "")
    set the tooltip of it to "the grid, its lines in this look and what made it, into Data/Grids/Faces"
-   get FS.Button("CopyLines", "Copy lines", "120,528,228,552", "")
+   get FS.Button("SavePreset", "Preset +", "83,528,153,552", "")
+   set the tooltip of it to "save everything as a preset (source, face, look, settings): one click to get it back"
+   get FS.Button("CopyLines", "Copy lines", "156,528,228,552", "")
    set the tooltip of it to "the segments of this look (x1,y1,x2,y2 in cells) to the clipboard"
    get FS.Label("Status", FS.KeysText(), "10,558,228,700", "", kDim)
    set the dontWrap of it to false
@@ -379,26 +395,62 @@ command FS.BuildLibraryPanel
 end FS.BuildLibraryPanel
 
 command FS.BuildMakerPanel
-   local tI, tExpr, tX, tY
+   local tI, tExpr, tX, tY, tKey
    FS.Group "P_Maker"
-   get FS.Label("SeedL", "seed (a number or a name)", "10,112,228,130", "P_Maker", kText)
-   get FS.Make("field", "Seed", "10,132,160,156", "P_Maker")
-   get FS.Button("Random", "Random", "164,132,228,156", "P_Maker")
-   get FS.Button("Kind", "human", "10,162,118,186", "P_Maker")
+   get FS.Label("SeedL", "seed (a number or a name)", "10,108,228,126", "P_Maker", kText)
+   get FS.Make("field", "Seed", "10,126,160,148", "P_Maker")
+   get FS.Button("Random", "Random", "164,126,228,148", "P_Maker")
+   get FS.Button("Kind", "human", "10,152,118,174", "P_Maker")
    set the tooltip of it to "human (oval head) or robot (box head)"
-   get FS.Button("Top", "campaign", "120,162,228,186", "P_Maker")
+   get FS.Button("Top", "campaign", "120,152,228,174", "P_Maker")
    set the tooltip of it to "on top of the head: none, hair, cap, campaign hat, antenna"
-   get FS.Label("ExprL", "expression", "10,194,228,212", "P_Maker", kText)
    put 0 into tI
    repeat for each item tExpr in FaceKit.Expressions()
-      put 10 + (tI mod 2) * 110 into tX
-      put 214 + (tI div 2) * 28 into tY
-      get FS.Button("Expr_" & tExpr, tExpr, tX & comma & tY & comma & (tX + 108) & comma & (tY + 24), "P_Maker")
+      put 10 + (tI mod 4) * 55 into tX
+      put 178 + (tI div 4) * 24 into tY
+      get FS.Button("Expr_" & tExpr, tExpr, tX & comma & tY & comma & (tX + 53) & comma & (tY + 22), "P_Maker")
+      set the textSize of it to 10
       add 1 to tI
    end repeat
-   get FS.Label("Recipe", "", "10,332,228,520", "P_Maker", kDim)
-   set the dontWrap of it to false
+   -- the face controls, one slider a key of recipe.tsv
+   put 228 into tY
+   repeat for each line tKey in sRecipeTable["_order"]
+      get FS.Label("RL_" & tKey, tKey, "10," & tY & ",92," & (tY + 18), "P_Maker", kText)
+      set the textSize of it to 10
+      set the tooltip of it to sRecipeTable[tKey]["what"]
+      get FS.Make("scrollbar", "R_" & tKey, "92," & (tY + 2) & ",228," & (tY + 16), "P_Maker")
+      set the tooltip of it to sRecipeTable[tKey]["what"]
+      add 22 to tY
+   end repeat
 end FS.BuildMakerPanel
+
+command FS.BuildPresetsPanel
+   FS.Group "P_Presets"
+   get FS.List("PresetList", "10,112,228,440", "P_Presets")
+   set the text of it to FS.PresetNames()
+   get FS.Label("PresetNote", "Click a preset: it sets the source, the face, the look and its settings. Preset + saves yours (Documents/Data/Grids/Faces/presets). LIB_FACE/presets holds the shared ones.", "10,446,228,520", "P_Presets", kDim)
+   set the dontWrap of it to false
+end FS.BuildPresetsPanel
+
+-- shared presets (LIB_FACE/presets), then the user's (mine/...)
+function FS.PresetNames
+   local tOut, tF
+   repeat for each line tF in files(FS.Folder() & "/presets")
+      if tF ends with ".preset.txt" then put char 1 to -12 of tF & cr after tOut
+   end repeat
+   if there is a folder (sUserFolder & "/presets") then
+      repeat for each line tF in files(sUserFolder & "/presets")
+         if tF ends with ".preset.txt" then put "mine/" & char 1 to -12 of tF & cr after tOut
+      end repeat
+   end if
+   delete the last char of tOut
+   return tOut
+end FS.PresetNames
+
+function FS.PresetPath pName
+   if pName begins with "mine/" then return sUserFolder & "/presets/" & char 6 to -1 of pName & ".preset.txt"
+   return FS.Folder() & "/presets/" & pName & ".preset.txt"
+end FS.PresetPath
 
 command FS.BuildDepthPanel
    FS.Group "P_Depth"
@@ -485,6 +537,10 @@ command FS.SyncControls
    if tLine is not sSeed then set the text of field "Seed" to sSeed
    set the label of button "Kind" to sKind
    set the label of button "Top" to sTop
+   repeat for each line tLine in sRecipeTable["_order"]
+      set the text of field ("RL_" & tLine) to tLine && sRecipe[tLine]
+      set the thumbPosition of scrollbar ("R_" & tLine) to FS.RecipeToThumb(tLine, sRecipe[tLine])
+   end repeat
    repeat for each item tExpr in FaceKit.Expressions()
       FS.Pick "Expr_" & tExpr, (tExpr is sExpr)
    end repeat
@@ -531,6 +587,14 @@ command FS.PlaceOpts
    end repeat
 end FS.PlaceOpts
 
+function FS.RecipeToThumb pKey, pV
+   local tMin, tMax
+   put sRecipeTable[pKey]["min"] into tMin
+   put sRecipeTable[pKey]["max"] into tMax
+   if tMax <= tMin or pV is not a number then return 0
+   return round(1000 * (pV - tMin) / (tMax - tMin))
+end FS.RecipeToThumb
+
 function FS.Num pV
    if pV is not a number then return pV
    return format("%.2f", pV)
@@ -563,8 +627,10 @@ function FS.CurrentGrid
       case "Maker"
          put FS.Recipe() into tRecipe
          put "maker_" & sSeed & "_" & sExpr into sName
-         set the text of field "Recipe" to "recipe:" & cr & tRecipe
          return FaceKit.Grid(tRecipe, sExpr)
+      case "Presets"
+         -- a preset sets another source; with none picked, the last face stays
+         return sGrid
       case "Depth"
          put "depth_open" & round(sOpen * 100) & "_smile" & round(sSmile * 100) into sName
          if not sHasDepth then
@@ -581,18 +647,102 @@ function FS.CurrentGrid
    return empty
 end FS.CurrentGrid
 
--- the maker's recipe: the seed's, with kind and top as chosen
+-- the maker's recipe: seed, kind, top and every face control as the sliders have it
 function FS.Recipe
-   local tR, tLine, tOut
-   put FaceKit.Recipe(sSeed) into tR
-   repeat for each line tLine in tR
-      if tLine begins with "kind=" then put "kind=" & sKind into tLine
-      if tLine begins with "top=" then put "top=" & sTop into tLine
-      put tLine & cr after tOut
+   local tOut, tKey
+   put "seed=" & sSeed & cr & "kind=" & sKind & cr & "top=" & sTop & cr into tOut
+   repeat for each line tKey in sRecipeTable["_order"]
+      put tKey & "=" & sRecipe[tKey] & cr after tOut
    end repeat
    delete the last char of tOut
    return tOut
 end FS.Recipe
+
+-- a new seed: its face controls, kind and top (FaceKit.Recipe), every key filled in (FaceKit.Parse)
+command FS.SeedRecipe
+   put FaceKit.Parse(FaceKit.Recipe(sSeed)) into sRecipe
+   put sRecipe["kind"] into sKind
+   put sRecipe["top"] into sTop
+end FS.SeedRecipe
+
+-- everything on screen as a preset (and as the .face.txt beside a saved face)
+function FS.PresetText
+   local tOut, tOpt
+   put "source=" & sSource & cr after tOut
+   switch sSource
+      case "Library"
+         put "name=" & sName & cr after tOut
+         break
+      case "Maker"
+         put "expression=" & sExpr & cr & FS.Recipe() & cr after tOut
+         break
+      case "Things"
+         put "thing=" & sThing & cr & "seed=" & sThingSeed & cr & "expression=" & sExpr & cr after tOut
+         break
+      case "Depth"
+         put "open=" & sOpen & cr & "smile=" & sSmile & cr after tOut
+         break
+   end switch
+   put "look=" & sLook & cr after tOut
+   repeat for each item tOpt in sLookTable[sLook]["opts"]
+      put tOpt & "=" & sOpts[tOpt] & cr after tOut
+   end repeat
+   return tOut
+end FS.PresetText
+
+-- a preset back on screen: its source, face, look and settings
+command FS.ApplyPreset pText
+   local tA, tOpt, tKey, tLine
+   put FaceKit.PresetValues(pText) into tA
+   if tA["source"] is not among the items of kSources then exit FS.ApplyPreset
+   switch tA["source"]
+      case "Library"
+         put lineOffset(tA["name"], field "LibList") into tLine
+         if tLine > 0 then set the hilitedLine of field "LibList" to tLine
+         break
+      case "Maker"
+         put tA["seed"] into sSeed
+         put FaceKit.Parse(pText) into sRecipe
+         put sRecipe["kind"] into sKind
+         put sRecipe["top"] into sTop
+         put tA["expression"] into sExpr
+         break
+      case "Things"
+         put tA["thing"] into sThing
+         put tA["seed"] into sThingSeed
+         put tA["expression"] into sExpr
+         break
+      case "Depth"
+         put tA["open"] into sOpen
+         put tA["smile"] into sSmile
+         break
+   end switch
+   if tA["look"] is among the items of FaceKit.Looks() then put tA["look"] into sLook
+   repeat for each line tOpt in sOptTable["_order"]
+      if tA[tOpt] is a number then put tA[tOpt] into sOpts[tOpt]
+   end repeat
+   FS.ShowSource tA["source"]
+end FS.ApplyPreset
+
+command FS.SavePreset
+   local tName, tFolder
+   ask "Name of the preset:" with sName
+   if the result is "cancel" or it is empty then exit FS.SavePreset
+   put it into tName
+   replace "/" with "_" in tName
+   replace " " with "_" in tName
+   put sUserFolder & "/presets" into tFolder
+   if there is not a folder tFolder then create folder tFolder
+   put textEncode("# saved by the Face Studio" & cr & FS.PresetText(), "UTF-8") into url ("binfile:" & tFolder & "/" & tName & ".preset.txt")
+   if the result is not empty then
+      FS.Status "Preset not saved:" && the result
+   else
+      lock messages
+      set the text of field "PresetList" to FS.PresetNames()
+      unlock messages
+      FS.Status "Preset saved: mine/" & tName
+   end if
+end FS.SavePreset
 
 -- the whole picture again: the stage now, the strip of looks a moment later
 command FS.Refresh
@@ -698,6 +848,7 @@ on mouseUp
             break
          case "Random"
             put random(99999) into sSeed
+            FS.SeedRecipe
             FS.SyncControls
             FS.Refresh
             break
@@ -736,6 +887,13 @@ on mouseUp
             FS.SyncControls
             FS.DrawStage
             break
+         case "PresetList"
+            put the selectedText of field "PresetList" into tLine
+            if tLine is not empty then FS.ApplyPreset url ("file:" & FS.PresetPath(tLine))
+            break
+         case "SavePreset"
+            FS.SavePreset
+            break
          case "SaveFace"
             FS.Save
             break
@@ -769,6 +927,8 @@ command FS.TakeSeed
    switch the short name of the target
       case "Seed"
          put line 1 of the text of field "Seed" into sSeed
+         FS.SeedRecipe
+         FS.SyncControls
          FS.Refresh
          break
       case "TSeed"
@@ -787,6 +947,8 @@ on scrollbarDrag pValue
       set the text of field ("OptL_" & tOpt) to tOpt && FS.Num(sOpts[tOpt])
       FS.DrawStage
       FS.LaterThumbs
+   else if tName begins with "R_" then
+      FS.SetRecipe char 3 to -1 of tName, pValue
    else if tName is "DepthOpen" then
       put pValue / 1000 into sOpen
       FS.Refresh
@@ -795,6 +957,23 @@ on scrollbarDrag pValue
       FS.Refresh
    end if
 end scrollbarDrag
+
+-- a face control slider moved: whole numbers, the chin in twentieths; redraw only on a change
+command FS.SetRecipe pKey, pThumb
+   local tV, tMin, tMax
+   put sRecipeTable[pKey]["min"] into tMin
+   put sRecipeTable[pKey]["max"] into tMax
+   put tMin + (tMax - tMin) * pThumb / 1000 into tV
+   if pKey is "chin" then
+      put round(tV * 20) / 20 into tV
+   else
+      put round(tV) into tV
+   end if
+   if tV = sRecipe[pKey] then exit FS.SetRecipe
+   put tV into sRecipe[pKey]
+   set the text of field ("RL_" & pKey) to pKey && tV
+   FS.Refresh
+end FS.SetRecipe
 
 on keyDown pKey
    local tList, tI
@@ -849,13 +1028,7 @@ command FS.Save
    put sUserFolder & "/" & tBase into tBase
    put textEncode(sGrid, "UTF-8") into url ("binfile:" & tBase & ".txt")
    put textEncode(FaceKit.Segments(sGrid, sLook, sOpts), "UTF-8") into url ("binfile:" & tBase & ".lines.txt")
-   put "source=" & sSource & cr & "name=" & sName & cr & "look=" & sLook & cr into tInfo
-   repeat for each line tOpt in sOptTable["_order"]
-      put tOpt & "=" & sOpts[tOpt] & cr after tInfo
-   end repeat
-   if sSource is "Maker" then put "expression=" & sExpr & cr & FS.Recipe() & cr after tInfo
-   if sSource is "Things" then put "thing=" & sThing & cr & "seed=" & sThingSeed & cr & "expression=" & sExpr & cr after tInfo
-   if sSource is "Depth" then put "open=" & sOpen & cr & "smile=" & sSmile & cr after tInfo
+   put FS.PresetText() into tInfo
    put textEncode(tInfo, "UTF-8") into url ("binfile:" & tBase & ".face.txt")
    if the result is not empty then
       FS.Status "Not saved:" && the result
