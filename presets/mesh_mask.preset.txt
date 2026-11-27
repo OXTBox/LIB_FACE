@@ -1,0 +1,25 @@
+# a pure face in the mesh look, after the owner's grid-mask reference (27 Nov)
+source=Maker
+expression=calm
+seed=mask
+kind=human
+headW=12
+headH=11
+chin=0.5
+eyeGap=6
+eyeW=3
+eyeH=3
+slant=1
+eyeY=-3
+nose=1
+mouthW=4
+mouthY=5
+lips=2
+ears=0
+top=none
+look=mesh
+step=2
+rings=2
+gap=0.45
+bulge=0.5
+curve=0.5

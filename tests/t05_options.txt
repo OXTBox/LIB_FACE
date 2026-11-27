@@ -1,0 +1,45 @@
+local tP, tF, tBase, tK, tR, tBad, tName, tText, tA, tB
+put "/home/igame3d/projects/LIB_FACE" into tF
+start using stack (tF & "/livecode/lib_face.livecodescript")
+start using stack "/home/igame3d/projects/xt3D_Raylib_Livecode_Bridge/demos/xt3d_face.livecodescript"
+-- every face control changes the face, and the face stays mirror-symmetric
+put "kind=human" & cr & "headW=12" & cr & "headH=11" & cr & "eyeGap=6" & cr & "eyeW=2" & cr & "eyeH=3" & cr & "mouthW=4" & cr & "mouthY=5" into tBase
+put 0 into tBad
+repeat for each item tK in "chin=0.6,eyeW=3,eyeH=1,slant=1,slant=-2,lips=1,lips=2,eyeGap=4,headW=10"
+   if FaceKit.Grid(tBase & cr & tK, "calm") = FaceKit.Grid(tBase, "calm") then
+      add 1 to tBad
+      put "no change: " & tK & cr after tLog
+   end if
+end repeat
+put ck("every face control changes the face", tBad, 0) & cr after tLog
+put 0 into tBad
+repeat for each line tR in FaceKit.Grid(tBase & cr & "slant=2" & cr & "lips=2" & cr & "chin=1", "surprised")
+   put empty into tA
+   repeat with tK = 48 down to 1
+      put char tK of tR after tA
+   end repeat
+   if tA is not tR then add 1 to tBad
+end repeat
+put ck("slanted face still mirror-symmetric", tBad, 0) & cr after tLog
+-- mesh options
+put empty into tA
+put "mesh" into tK
+put the number of lines of FaceKit.Segments(FaceKit.Grid(tBase, "calm"), "mesh") into tA
+put the number of lines of FaceKit.Segments(FaceKit.Grid(tBase, "calm"), "mesh", FaceKit.PresetValues("rings=2")) into tB
+put ck("rings=2 adds outlines", tB > tA, true) & cr after tLog
+put ck("curve changes the lines", FaceKit.Segments(FaceKit.Grid(tBase, "calm"), "mesh", FaceKit.PresetValues("curve=1")) is not FaceKit.Segments(FaceKit.Grid(tBase, "calm"), "mesh", FaceKit.PresetValues("curve=0")), true) & cr after tLog
+-- presets: every shipped preset draws, and draws the same twice
+put 0 into tBad
+repeat for each line tName in files(tF & "/presets")
+   if not (tName ends with ".preset.txt") then next repeat
+   put url ("file:" & tF & "/presets/" & tName) into tText
+   put FaceKit.PresetSegments(tText, tF) into tA
+   if the number of lines of tA < 50 then
+      add 1 to tBad
+      put "preset draws little: " & tName & cr after tLog
+   end if
+   if FaceKit.PresetSegments(tText, tF) is not tA then add 1 to tBad
+   put tName & ": " & the number of lines of tA & " lines" & cr after tLog
+end repeat
+put ck("every preset draws, the same each time", tBad, 0) & cr after tLog
+return tLog

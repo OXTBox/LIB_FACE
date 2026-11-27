@@ -1,0 +1,8 @@
+# Wren of the TTRPG party in the mesh look
+source=Library
+name=faces/ttrpg_wren.txt
+look=mesh
+step=1
+rings=1
+bulge=0.5
+curve=0.4

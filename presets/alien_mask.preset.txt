@@ -1,0 +1,7 @@
+# xt3d's depth face as a contour map
+source=Depth
+open=0.2
+smile=0.5
+look=smooth
+level=1
+bands=8

@@ -21,6 +21,10 @@ script "lib_face"
 ##   mouthW   3..8    half width     mouthY   3..7   (rows below centre, at most headH-5)
 ##   top      none | hair | cap | campaign | antenna
 ##   ears     0 | 1
+##   chin     0..1    how much the jaw narrows (0 = an oval, 1 = a mask's narrow chin)
+##   eyeW     1..4    eye half width     eyeH  1..4  eye height (both default to eyeSize)
+##   slant    -2..2   the outer corner of each eye up (+) or down (-), in rows
+##   lips     0 a line | 1 thin lips (a dip in the top lip) | 2 full lips
 ##
 ## LEVELS: a face grid may hold digits 0-9, not only 0/1 (the depth face is 0-9). Every look
 ## reads a cell as its digit / the grid's highest digit (0..1); "lit" = at least pOpts["level"].
@@ -34,7 +38,9 @@ script "lib_face"
 ##     opts (array, all optional): level 0.05..1 (0.5)  size 0.1..1 (0.8)  jitter 0..0.5 (0)
 ##                                 rise 0..3 (1.2, ridges)  bands 1..8 (1, smooth)  seed (any; the jitter's)
 ##                                 mirror 0 off | 1 the left half, mirrored | 2 the right half, mirrored
-##                                 step 1..4 (2, mesh)  bulge 0..1 (0.5, mesh)
+##                                 step 1..4 (2, mesh)  bulge 0..1 (0.5, mesh)  curve 0..1 (0.4, mesh)
+##                                 rings 1..3 (1, mesh: outlines round the head and every feature)
+##                                 gap 0.2..1.5 (0.45, mesh: cells between those outlines)
 ##   FaceKit.Mirror(grid, side)            side left | right: that half copied onto the other, flipped
 ##   The table looks.tsv (beside livecode/) says what each look is and which opts it uses.
 ##
@@ -55,6 +61,7 @@ constant kFaceThings = "house,moon,socket,cloud,car,mug,tree,blob"
 constant kFaceThingExpr = "calm,happy,sad,surprised,angry"
 
 local sFaceGrid              -- [row] = 48 chars while a face is drawn
+local sSlant, sSlantG, sSlantW   -- the eyes' slant while they are drawn
 local sFaceSeed
 
 function FaceKit.Expressions
@@ -85,7 +92,10 @@ function FaceKit.Recipe pSeed
    put "mouthY=" & (3 + FaceKit.Rand(4)) & cr after tR
    put item FaceKit.Rand(the number of items of kFaceTops) of kFaceTops into tTop
    put "top=" & tTop & cr after tR
-   put "ears=" & (FaceKit.Rand(2) - 1) after tR
+   put "ears=" & (FaceKit.Rand(2) - 1) & cr after tR
+   put "chin=" & ((FaceKit.Rand(5) - 1) / 10) & cr after tR
+   put "slant=" & (FaceKit.Rand(3) - 2) & cr after tR
+   put "lips=" & (FaceKit.Rand(3) - 1) after tR
    return tR
 end FaceKit.Recipe
 
@@ -103,6 +113,9 @@ function FaceKit.Parse pRecipe
    put 5 into tA["mouthY"]
    put "none" into tA["top"]
    put 0 into tA["ears"]
+   put 0 into tA["chin"]
+   put 0 into tA["slant"]
+   put 0 into tA["lips"]
    repeat for each line tLine in pRecipe
       set the itemDelimiter to "="
       put word 1 to -1 of item 1 of tLine into tKey
@@ -113,11 +126,20 @@ function FaceKit.Parse pRecipe
    end repeat
    if tA["kind"] is not "robot" then put "human" into tA["kind"]
    if tA["top"] is not among the items of kFaceTops then put "none" into tA["top"]
-   put FaceKit.Clamp(tA["headW"], 13, 19, 16) into tA["headW"]
+   put FaceKit.Clamp(tA["headW"], 9, 19, 16) into tA["headW"]
    put FaceKit.Clamp(tA["headH"], 9, 11, 10) into tA["headH"]
    put FaceKit.Clamp(tA["eyeSize"], 1, 3, 2) into tA["eyeSize"]
+   put FaceKit.Clamp(tA["eyeW"], 1, 4, tA["eyeSize"]) into tA["eyeW"]
+   put FaceKit.Clamp(tA["eyeH"], 1, 4, tA["eyeSize"]) into tA["eyeH"]
+   put FaceKit.Clamp(tA["slant"], -2, 2, 0) into tA["slant"]
+   put FaceKit.Clamp(tA["lips"], 0, 2, 0) into tA["lips"]
+   if tA["chin"] is a number then
+      put max(0, min(1, tA["chin"])) into tA["chin"]
+   else
+      put 0 into tA["chin"]
+   end if
    -- the eye and its brow stay inside the head
-   put FaceKit.Clamp(tA["eyeGap"], 4, min(9, tA["headW"] - tA["eyeSize"] - 4), 6) into tA["eyeGap"]
+   put FaceKit.Clamp(tA["eyeGap"], 3, max(3, min(9, tA["headW"] - tA["eyeW"] - 4)), 6) into tA["eyeGap"]
    put FaceKit.Clamp(tA["eyeY"], -4, -2, -3) into tA["eyeY"]
    put FaceKit.Clamp(tA["nose"], 0, 2, 1) into tA["nose"]
    put FaceKit.Clamp(tA["mouthW"], 3, min(8, tA["headW"] - 5), 5) into tA["mouthW"]
@@ -190,6 +212,8 @@ on FaceKit.DrawHead pA
       put -1 into tPrev
       repeat with tDy = -tH to tH
          put min(tW - 1, round((tW - 0.5) * sqrt(max(0, 1 - (tDy / (tH + 0.5)) ^ 2)))) into tDx
+         -- the chin narrows the jaw below the middle
+         if tDy > 0 then put round(tDx * (1 - pA["chin"] * 0.45 * tDy / tH)) into tDx
          if tPrev < 0 then
             FaceKit.SymRun kFaceCY + tDy, 0, tDx
          else if tDy <= 0 then
@@ -248,51 +272,91 @@ on FaceKit.DrawTop pA
 end FaceKit.DrawTop
 
 on FaceKit.DrawEyes pA, pExpr
-   local tY, tG, tS, tDy
+   local tY, tG, tW, tH, tDy
    put kFaceCY + pA["eyeY"] into tY
    put pA["eyeGap"] into tG
-   put pA["eyeSize"] into tS
+   put pA["eyeW"] into tW
+   put pA["eyeH"] into tH
+   put pA["slant"] into sSlant
+   put tG into sSlantG
+   put tW into sSlantW
    switch pExpr
       case "blink"
-         FaceKit.SymRun tY, tG - tS, tG + tS
+         FaceKit.EyeRun tY, tG - tW, tG + tW
          break
       case "happy"
          -- closed and smiling: an upside-down V
-         FaceKit.SymRun tY - 1, tG - tS + 1, tG + tS - 1
-         FaceKit.Sym tY, tG - tS
-         FaceKit.Sym tY, tG + tS
+         FaceKit.EyeRun tY - 1, tG - tW + 1, tG + tW - 1
+         FaceKit.EyeRun tY, tG - tW, tG - tW
+         FaceKit.EyeRun tY, tG + tW, tG + tW
          break
       case "surprised"
-         FaceKit.SymBox tY - tS, tY + tS, tG - tS - 1, tG + tS + 1
-         FaceKit.Sym tY, tG
+         FaceKit.EyeBox tY - tH, tY + tH, tG - tW - 1, tG + tW + 1
+         FaceKit.EyeRun tY, tG, tG
          break
       case "angry"
       case "shout1"
       case "shout2"
          -- narrowed: one row, the outer half hooded
-         FaceKit.SymRun tY, tG - tS, tG + tS
-         FaceKit.SymRun tY - 1, tG, tG + tS
+         FaceKit.EyeRun tY, tG - tW, tG + tW
+         FaceKit.EyeRun tY - 1, tG, tG + tW
          break
       default
          if pA["kind"] is "robot" then
-            FaceKit.SymBox tY - 1, tY + max(0, tS - 1), tG - tS, tG + tS
+            FaceKit.EyeBox tY - 1, tY + max(0, tH - 1), tG - tW, tG + tW
          else
-            repeat with tDy = 0 to max(0, tS - 2)
-               FaceKit.SymRun tY + tDy, tG - tS + 1, tG + tS - 1
+            repeat with tDy = 0 to max(0, tH - 2)
+               FaceKit.EyeRun tY + tDy, tG - tW + 1, tG + tW - 1
             end repeat
          end if
    end switch
+   put 0 into sSlant
 end FaceKit.DrawEyes
+
+-- a mirrored run of eye cells, each column lifted by the slant (outer corner up when > 0)
+on FaceKit.EyeRun pRow, pFrom, pTo
+   local tD
+   repeat with tD = min(pFrom, pTo) to max(pFrom, pTo)
+      FaceKit.Sym pRow + FaceKit.SlantOff(tD), tD
+   end repeat
+end FaceKit.EyeRun
+
+on FaceKit.EyeBox pTop, pBottom, pFrom, pTo
+   local tY
+   FaceKit.EyeRun pTop, pFrom, pTo
+   FaceKit.EyeRun pBottom, pFrom, pTo
+   repeat with tY = pTop + 1 to pBottom - 1
+      FaceKit.EyeRun tY, pFrom, pFrom
+      FaceKit.EyeRun tY, pTo, pTo
+   end repeat
+end FaceKit.EyeBox
+
+function FaceKit.SlantOff pD
+   if sSlant is not a number or sSlantW is not a number then return 0
+   if sSlant = 0 or sSlantW = 0 then return 0
+   return -round(sSlant * (pD - sSlantG) / sSlantW)
+end FaceKit.SlantOff
+
+-- how far the head's outline is from the middle on a row (in cells, as DrawHead draws it)
+function FaceKit.HeadHalf pA, pRow
+   local tDy, tDx
+   if pA["kind"] is "robot" then return pA["headW"] - 1
+   put pRow - kFaceCY into tDy
+   if abs(tDy) > pA["headH"] then return 0
+   put min(pA["headW"] - 1, round((pA["headW"] - 0.5) * sqrt(max(0, 1 - (tDy / (pA["headH"] + 0.5)) ^ 2)))) into tDx
+   if tDy > 0 then put round(tDx * (1 - pA["chin"] * 0.45 * tDy / pA["headH"])) into tDx
+   return tDx
+end FaceKit.HeadHalf
 
 -- the top row the eye takes in this expression (DrawEyes draws it)
 function FaceKit.EyeTop pA, pExpr
    local tY
-   put kFaceCY + pA["eyeY"] into tY
+   put kFaceCY + pA["eyeY"] - abs(pA["slant"]) into tY
    switch pExpr
       case "blink"
          return tY
       case "surprised"
-         return tY - pA["eyeSize"]
+         return tY - pA["eyeH"]
       case "happy"
       case "angry"
       case "shout1"
@@ -308,8 +372,8 @@ end FaceKit.EyeTop
 -- tilts it (inner end down = angry, inner end up = sad) or lifts it (surprised)
 on FaceKit.DrawBrows pA, pExpr
    local tY, tIn, tOut, tTilt, tLift, tD, tRow, tMinRow
-   put pA["eyeGap"] - pA["eyeSize"] - 1 into tIn
-   put pA["eyeGap"] + pA["eyeSize"] + 1 into tOut
+   put pA["eyeGap"] - pA["eyeW"] - 1 into tIn
+   put pA["eyeGap"] + pA["eyeW"] + 1 into tOut
    put 0 into tTilt
    put 0 into tLift
    switch pExpr
@@ -332,8 +396,10 @@ on FaceKit.DrawBrows pA, pExpr
    if pA["top"] is among the items of "hair,cap,campaign" then add 1 to tMinRow
    repeat with tD = tIn to tOut
       -- tilt 2 = inner end 2 rows lower than the outer end
-      put tY - tLift + round(tTilt * (tOut - tD) / (tOut - tIn)) - tTilt into tRow
-      FaceKit.Sym max(tMinRow, tRow), tD
+      put max(tMinRow, tY - tLift + round(tTilt * (tOut - tD) / (tOut - tIn)) - tTilt) into tRow
+      -- a brow stays two cells clear of the head's side, so it never joins the outline
+      -- (an outline row also covers the widths of the row above it, so look two rows up)
+      if tD <= min(FaceKit.HeadHalf(pA, tRow - 2), FaceKit.HeadHalf(pA, tRow - 1), FaceKit.HeadHalf(pA, tRow), FaceKit.HeadHalf(pA, tRow + 1)) - 2 then FaceKit.Sym tRow, tD
    end repeat
 end FaceKit.DrawBrows
 
@@ -383,7 +449,22 @@ on FaceKit.DrawMouth pA, pExpr
          if pA["kind"] is "robot" then FaceKit.Teeth tY - 2, tY + 2, tW
          break
       default
-         FaceKit.SymRun tY, 0, tW - 1
+         switch pA["lips"]
+            case 1
+               -- thin lips: a dip in the middle of the top lip
+               FaceKit.SymRun tY - 1, 1, tW - 2
+               FaceKit.SymRun tY, 0, tW
+               FaceKit.SymRun tY + 1, 0, tW - 2
+               break
+            case 2
+               FaceKit.SymRun tY - 1, 0, tW - 1
+               FaceKit.SymRun tY, 0, tW
+               FaceKit.SymRun tY + 1, 0, tW - 1
+               FaceKit.SymRun tY + 2, 0, max(0, tW - 3)
+               break
+            default
+               FaceKit.SymRun tY, 0, tW - 1
+         end switch
    end switch
 end FaceKit.DrawMouth
 
@@ -740,7 +821,8 @@ function FaceKit.Segments pGrid, pLook, pOpts
          put FaceKit.LookRuns(tV, tRows, tCols, tLevel, "columns") into tOut
          break
       case "mesh"
-         put FaceKit.LookMesh(tV, tRows, tCols, tLevel, round(FaceKit.Opt(pOpts, "step", 1, 4, 2)), FaceKit.Opt(pOpts, "bulge", 0, 1, 0.5)) into tOut
+         put FaceKit.LookMesh(tV, tRows, tCols, tLevel, round(FaceKit.Opt(pOpts, "step", 1, 4, 2)), FaceKit.Opt(pOpts, "bulge", 0, 1, 0.5), \
+               round(FaceKit.Opt(pOpts, "rings", 1, 3, 1)), FaceKit.Opt(pOpts, "gap", 0.2, 1.5, 0.45), FaceKit.Opt(pOpts, "curve", 0, 1, 0.4)) into tOut
          break
       case "joins"
          put FaceKit.LookJoins(tV, tRows, tCols, tLevel) into tOut
@@ -1031,9 +1113,12 @@ end FaceKit.Mirror
 --            into a solid thing. (A feature drawn touching the outline joins the rim.)
 -- Grid lines run through the cell centres every pStep cells and stop where the outlines cross
 -- (halfway to the next cell), so lines and outlines meet cleanly.
-function FaceKit.LookMesh pV, pRows, pCols, pLevel, pStep, pBulge
+function FaceKit.LookMesh pV, pRows, pCols, pLevel, pStep, pBulge, pRings, pGap, pCurve
    local tLit, tOut, tR, tC, tQ, tI, tCell, tNR, tNC, tD, tInside, tRim, tSkin, tFeat, tNLit, tNDark, tSkinLit
-   local tSegs, tMinR, tMaxR, tMinC, tMaxC, tLine, tLitRim
+   local tSegs, tMinR, tMaxR, tMinC, tMaxC, tLine, tLitRim, tHead, tFace, tK, tHIn, tFOut
+   if pRings is not a number then put 1 into pRings
+   if pGap is not a number then put 0.45 into pGap
+   if pCurve is not a number then put 0 into pCurve
    -- lit cells, and the outside: flood from the edge through unlit cells
    repeat with tR = 1 to pRows
       repeat with tC = 1 to pCols
@@ -1098,33 +1183,32 @@ function FaceKit.LookMesh pV, pRows, pCols, pLevel, pStep, pBulge
       end repeat
    end repeat
    if tMaxR = 0 then return empty
-   -- the head's outline and every feature's outline
-   put FaceKit.LookSmooth(tInside, pRows, pCols, 0.5) into tSegs
-   put FaceKit.LookSmooth(tFeat, pRows, pCols, 0.5) after tSegs
-   -- the grid: a piece a cell, so the bulge can bend the lines
+   -- distance fields in cells: above 0 inside the head / inside a feature, 0 on its outline
+   put FaceKit.Signed(tInside, pRows, pCols) into tHead
+   put FaceKit.Signed(tFeat, pRows, pCols) into tFace
+   -- the outlines: the head's rings go inward, every feature's rings go outward
+   repeat with tK = 0 to pRings - 1
+      put FaceKit.LookSmooth(tHead, pRows, pCols, tK * pGap) after tSegs
+      put FaceKit.LookSmooth(tFace, pRows, pCols, -tK * pGap) after tSegs
+   end repeat
+   put (pRings - 1) * pGap into tHIn
+   put -(pRings - 1) * pGap into tFOut
+   -- the grid through the cell centres, a piece between two centres at a time, cut where it
+   -- meets the innermost head ring or the outermost feature ring
    repeat with tR = 1 to pRows
-      repeat with tC = 1 to pCols
-         if not tSkin[tR][tC] then next repeat
-         if (tR - tMinR) mod pStep = 0 then
-            if tSkin[tR][tC + 1] is true then
-               put FaceKit.Seg(tC - 0.5, tR - 0.5, tC + 0.5, tR - 0.5) after tSegs
-            else
-               put FaceKit.Seg(tC - 0.5, tR - 0.5, tC, tR - 0.5) after tSegs
-            end if
-            if tSkin[tR][tC - 1] is not true then put FaceKit.Seg(tC - 1, tR - 0.5, tC - 0.5, tR - 0.5) after tSegs
-         end if
-         if (tC - tMinC) mod pStep = 0 then
-            if tSkin[tR + 1][tC] is true then
-               put FaceKit.Seg(tC - 0.5, tR - 0.5, tC - 0.5, tR + 0.5) after tSegs
-            else
-               put FaceKit.Seg(tC - 0.5, tR - 0.5, tC - 0.5, tR) after tSegs
-            end if
-            if tSkin[tR - 1][tC] is not true then put FaceKit.Seg(tC - 0.5, tR - 1, tC - 0.5, tR - 0.5) after tSegs
-         end if
+      if (tR - tMinR) mod pStep is not 0 then next repeat
+      repeat with tC = 0 to pCols
+         put FaceKit.MeshPiece(tHead, tFace, tHIn, tFOut, tR, tC, tR, tC + 1) after tSegs
       end repeat
    end repeat
-   if pBulge > 0 then
-      put FaceKit.Bulge(tSegs, (tMinC + tMaxC - 1) / 2, (tMinR + tMaxR - 1) / 2, (tMaxC - tMinC + 1) / 2, (tMaxR - tMinR + 1) / 2, pBulge) into tSegs
+   repeat with tC = 1 to pCols
+      if (tC - tMinC) mod pStep is not 0 then next repeat
+      repeat with tR = 0 to pRows
+         put FaceKit.MeshPiece(tHead, tFace, tHIn, tFOut, tR, tC, tR + 1, tC) after tSegs
+      end repeat
+   end repeat
+   if pBulge > 0 or pCurve > 0 then
+      put FaceKit.Bulge(tSegs, (tMinC + tMaxC - 1) / 2, (tMinR + tMaxR - 1) / 2, (tMaxC - tMinC + 1) / 2, (tMaxR - tMinR + 1) / 2, pBulge, pCurve) into tSegs
    end if
    return tSegs
 end FaceKit.LookMesh
@@ -1134,25 +1218,27 @@ function FaceKit.MeshTouchesOut pOut, pR, pC, pRows, pCols
    return pOut[pR - 1][pC] is true or pOut[pR + 1][pC] is true or pOut[pR][pC - 1] is true or pOut[pR][pC + 1] is true
 end FaceKit.MeshTouchesOut
 
--- bends the drawing as if it lay on a rounded head: the middle swells, the sides crowd, and the
--- lines across droop toward the sides above the middle and lift below it (pAmount 0..1)
-function FaceKit.Bulge pSegs, pCX, pCY, pHW, pHH, pAmount
+-- bends the drawing as if it lay on a rounded head. pAmount 0..1 (bulge): the middle swells and
+-- the sides crowd. pCurve 0..1: the lines across bend toward the middle line at the sides (the
+-- upper ones droop, the lower ones lift) and the lines down bow out, as on a ball.
+function FaceKit.Bulge pSegs, pCX, pCY, pHW, pHH, pAmount, pCurve
    local tLine, tOut
+   if pCurve is not a number then put 0 into pCurve
    repeat for each line tLine in pSegs
-      put FaceKit.BulgePoint(item 1 of tLine, item 2 of tLine, pCX, pCY, pHW, pHH, pAmount) & comma & \
-            FaceKit.BulgePoint(item 3 of tLine, item 4 of tLine, pCX, pCY, pHW, pHH, pAmount) & cr after tOut
+      put FaceKit.BulgePoint(item 1 of tLine, item 2 of tLine, pCX, pCY, pHW, pHH, pAmount, pCurve) & comma & \
+            FaceKit.BulgePoint(item 3 of tLine, item 4 of tLine, pCX, pCY, pHW, pHH, pAmount, pCurve) & cr after tOut
    end repeat
    return tOut
 end FaceKit.Bulge
 
-function FaceKit.BulgePoint pX, pY, pCX, pCY, pHW, pHH, pAmount
+function FaceKit.BulgePoint pX, pY, pCX, pCY, pHW, pHH, pAmount, pCurve
    local tU, tV, tU2, tV2
    put max(-1, min(1, (pX - pCX) / pHW)) into tU
    put max(-1, min(1, (pY - pCY) / pHH)) into tV
    put (1 - pAmount) * tU + pAmount * sin(tU * pi / 2) into tU2
    put (1 - pAmount) * tV + pAmount * sin(tV * pi / 2) into tV2
-   put tV2 - pAmount * 0.12 * tU2 * tU2 * tV2 into tV2
-   put tV2 + pAmount * 0.10 * tU2 * tU2 * (1 - abs(tV2)) into tV2
+   put tV2 * (1 - pCurve * 0.35 * tU2 * tU2) into tV2
+   put tU2 * (1 - pCurve * 0.12 * tV2 * tV2) into tU2
    return (pCX + tU2 * pHW) & comma & (pCY + tV2 * pHH)
 end FaceKit.BulgePoint
 
@@ -1201,3 +1287,141 @@ function FaceKit.MeshBiggestDark pLit, pOut, pRows, pCols
    end repeat
    return tBest
 end FaceKit.MeshBiggestDark
+
+-- one grid piece between two cell centres, cut where it crosses an outline (empty: none)
+function FaceKit.MeshPiece pHead, pFace, pHIn, pFOut, pR1, pC1, pR2, pC2
+   local tH1, tH2, tF1, tF2, tA, tB, tT0, tT1, tT
+   put pHead[pR1][pC1] into tH1
+   put pHead[pR2][pC2] into tH2
+   put pFace[pR1][pC1] into tF1
+   put pFace[pR2][pC2] into tF2
+   if tH1 is not a number or tH2 is not a number then return empty
+   put (tH1 >= pHIn) and (tF1 < pFOut) into tA
+   put (tH2 >= pHIn) and (tF2 < pFOut) into tB
+   if not tA and not tB then return empty
+   put 0 into tT0
+   put 1 into tT1
+   if (tH1 >= pHIn) is not (tH2 >= pHIn) then
+      put (pHIn - tH1) / (tH2 - tH1) into tT
+      if tA then
+         put min(tT1, tT) into tT1
+      else
+         put max(tT0, tT) into tT0
+      end if
+   end if
+   if (tF1 < pFOut) is not (tF2 < pFOut) then
+      put (pFOut - tF1) / (tF2 - tF1) into tT
+      if tA then
+         put min(tT1, tT) into tT1
+      else
+         put max(tT0, tT) into tT0
+      end if
+   end if
+   if tT1 <= tT0 then return empty
+   return FaceKit.Seg(pC1 - 0.5 + tT0 * (pC2 - pC1), pR1 - 0.5 + tT0 * (pR2 - pR1), \
+         pC1 - 0.5 + tT1 * (pC2 - pC1), pR1 - 0.5 + tT1 * (pR2 - pR1))
+end FaceKit.MeshPiece
+
+-- a signed distance field of a 0/1 mask ([row][col], rows 0..pRows+1 and columns 0..pCols+1):
+-- inside (1) it is the distance to the nearest 0 cell less a half, outside it is a half less the
+-- distance to the nearest 1 cell, so the 0 line runs halfway between the two
+function FaceKit.Signed pMask, pRows, pCols
+   local tIn, tOut, tR, tC, tS
+   put FaceKit.Chamfer(pMask, pRows, pCols, 0) into tIn
+   put FaceKit.Chamfer(pMask, pRows, pCols, 1) into tOut
+   repeat with tR = 0 to pRows + 1
+      repeat with tC = 0 to pCols + 1
+         if pMask[tR][tC] = 1 then
+            put tIn[tR][tC] - 0.5 into tS[tR][tC]
+         else
+            put 0.5 - tOut[tR][tC] into tS[tR][tC]
+         end if
+      end repeat
+   end repeat
+   return tS
+end FaceKit.Signed
+
+-- distance (in cells, 1 and 1.414 steps) from every cell to the nearest cell whose mask is pWant
+function FaceKit.Chamfer pMask, pRows, pCols, pWant
+   local tD, tR, tC, tV, tBit
+   repeat with tR = 0 to pRows + 1
+      repeat with tC = 0 to pCols + 1
+         put 0 into tBit
+         if pMask[tR][tC] = 1 then put 1 into tBit
+         if tBit = pWant then
+            put 0 into tD[tR][tC]
+         else
+            put 100000 into tD[tR][tC]
+         end if
+      end repeat
+   end repeat
+   repeat with tR = 0 to pRows + 1
+      repeat with tC = 0 to pCols + 1
+         put tD[tR][tC] into tV
+         if tC > 0 then put min(tV, tD[tR][tC - 1] + 1) into tV
+         if tR > 0 then
+            put min(tV, tD[tR - 1][tC] + 1) into tV
+            if tC > 0 then put min(tV, tD[tR - 1][tC - 1] + 1.4142) into tV
+            if tC <= pCols then put min(tV, tD[tR - 1][tC + 1] + 1.4142) into tV
+         end if
+         put tV into tD[tR][tC]
+      end repeat
+   end repeat
+   repeat with tR = pRows + 1 down to 0
+      repeat with tC = pCols + 1 down to 0
+         put tD[tR][tC] into tV
+         if tC <= pCols then put min(tV, tD[tR][tC + 1] + 1) into tV
+         if tR <= pRows then
+            put min(tV, tD[tR + 1][tC] + 1) into tV
+            if tC <= pCols then put min(tV, tD[tR + 1][tC + 1] + 1.4142) into tV
+            if tC > 0 then put min(tV, tD[tR + 1][tC - 1] + 1.4142) into tV
+         end if
+         put tV into tD[tR][tC]
+      end repeat
+   end repeat
+   return tD
+end FaceKit.Chamfer
+
+---------------------------------------------------------------------------- presets
+
+-- A PRESET is key=value lines: where a face comes from and how it is drawn (the Face Studio
+-- saves them; LIB_FACE/presets holds the shared ones). source= Library | Maker | Depth | Things:
+--   Library  name=faces/ttrpg_wren.txt (inside pFolder, the LIB_FACE folder)
+--   Maker    expression= and the recipe's keys (seed=, kind=, headW= ...)
+--   Things   thing=, seed=, expression=        Depth  open=, smile= (xt3d's face in use)
+-- then look= and that look's settings (level=, step=, rings= ...).
+--   put FaceKit.PresetSegments(url ("file:" & tPath), tLibFace) into tLines
+function FaceKit.PresetValues pText
+   local tA, tLine, tKey
+   replace numToChar(13) with empty in pText
+   set the itemDelimiter to "="
+   repeat for each line tLine in pText
+      put word 1 to -1 of item 1 of tLine into tKey
+      if tKey is empty or char 1 of tKey is "#" then next repeat
+      put word 1 to -1 of item 2 to -1 of tLine into tA[tKey]
+   end repeat
+   return tA
+end FaceKit.PresetValues
+
+function FaceKit.PresetGrid pText, pFolder
+   local tA
+   put FaceKit.PresetValues(pText) into tA
+   switch tA["source"]
+      case "Library"
+         return textDecode(url ("binfile:" & pFolder & "/" & tA["name"]), "UTF-8")
+      case "Maker"
+         return FaceKit.Grid(pText, tA["expression"])
+      case "Things"
+         return FaceKit.Pareidolia(tA["thing"], tA["seed"], tA["expression"])
+      case "Depth"
+         return FaceKit.FromDepth(tA["open"], tA["smile"])
+   end switch
+   return empty
+end FaceKit.PresetGrid
+
+-- the preset's face in its look: one segment a line (x1,y1,x2,y2 in cells)
+function FaceKit.PresetSegments pText, pFolder
+   local tA
+   put FaceKit.PresetValues(pText) into tA
+   return FaceKit.Segments(FaceKit.PresetGrid(pText, pFolder), tA["look"], tA)
+end FaceKit.PresetSegments

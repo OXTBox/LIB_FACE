@@ -7,3 +7,6 @@ bands	1	8	1	smooth: how many outlines, a contour map of the levels
 mirror	0	2	0	0 off, 1 the left half mirrored, 2 the right half mirrored
 step	1	4	2	mesh: cells between grid lines
 bulge	0	1	0.5	mesh: rounded like a head
+rings	1	3	1	mesh: outlines round the head and every feature (2 or 3 = double, triple)
+gap	0.2	1.5	0.45	mesh: cells between those outlines
+curve	0	1	0.4	mesh: lines bend like on a ball

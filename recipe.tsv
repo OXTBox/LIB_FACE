@@ -1,0 +1,14 @@
+key	min	max	what
+headW	9	19	head half width (cells)
+headH	9	11	head half height
+chin	0	1	how much the jaw narrows
+eyeGap	3	9	centre to each eye (distance)
+eyeW	1	4	eye half width
+eyeH	1	4	eye height
+slant	-2	2	outer eye corners up (+) or down (-)
+eyeY	-4	-2	eye height on the face
+nose	0	2	nose: none, line, dot
+mouthW	3	8	mouth half width
+mouthY	3	7	mouth height on the face
+lips	0	2	lips: line, thin, full
+ears	0	1	ears

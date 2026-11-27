@@ -1,5 +1,5 @@
 look	what	opts
-mesh	the skin as a grid of clean lines; eyes, nose and mouth cut out with their own outlines	level,step,bulge,jitter,mirror
+mesh	the skin as a grid of clean lines; eyes, nose and mouth cut out with their own outlines	level,step,rings,gap,bulge,curve,jitter,mirror
 blocks	every lit cell as a square (the raw block lines)	level,size,jitter,mirror
 lean	only where lit meets dark, straight runs joined	level,jitter,mirror
 smooth	a smooth outline through the cell centres (marching squares); bands > 1 = a contour map	level,bands,jitter,mirror

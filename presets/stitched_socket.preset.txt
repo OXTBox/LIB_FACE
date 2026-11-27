@@ -1,0 +1,10 @@
+# a surprised wall socket, cross-stitched and a little hand drawn
+source=Things
+thing=socket
+seed=1
+expression=surprised
+look=stitch
+level=0.5
+size=0.8
+jitter=0.15
+seed=1
