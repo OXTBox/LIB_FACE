@@ -344,14 +344,14 @@ command FS.Build
       set the tooltip of it to sOptTable[tOpt]["what"]
       get FS.Make("scrollbar", "Opt_" & tOpt, kRightL & comma & (tY + 18) & comma & kRightR & comma & (tY + 36), "")
       set the tooltip of it to sOptTable[tOpt]["what"]
-      add 38 to tY
+      add 34 to tY
    end repeat
    get FS.Button("Colour", "Colour", kRightL & comma & (tY + 6) & comma & (kRightL + 90) & comma & (tY + 30), "")
    get FS.Button("Glow", "Glow", (kRightL + 95) & comma & (tY + 6) & comma & (kRightL + 185) & comma & (tY + 30), "")
    get FS.Button("Width", "Width", (kRightL + 190) & comma & (tY + 6) & comma & kRightR & comma & (tY + 30), "")
    -- every look at once
    put 0 into tI
-   put (kRightR - kStageL) / 10 into tW
+   put (kRightR - kStageL) / the number of items of FaceKit.Looks() into tW
    repeat for each item tLook in FaceKit.Looks()
       put round(kStageL + tI * tW) into tX
       get FS.Make("graphic", "ThumbBg_" & tLook, tX & comma & kThumbT & comma & (round(tX + tW) - 4) & comma & (kThumbB - 18), "")
