@@ -356,9 +356,9 @@ command FS.Build
    set the dontWrap of it to false
    put 280 into tY
    repeat for each line tOpt in sOptTable["_order"]
-      get FS.Label("OptL_" & tOpt, tOpt, kRightL & comma & tY & comma & kRightR & comma & (tY + 18), "", kText)
+      get FS.Label("OptL_" & tOpt, tOpt, kRightL & comma & tY & comma & (kRightL + 88) & comma & (tY + 18), "", kText)
       set the tooltip of it to sOptTable[tOpt]["what"]
-      get FS.Make("scrollbar", "Opt_" & tOpt, kRightL & comma & (tY + 18) & comma & kRightR & comma & (tY + 36), "")
+      get FS.Make("scrollbar", "Opt_" & tOpt, (kRightL + 90) & comma & (tY + 2) & comma & kRightR & comma & (tY + 18), "")
       set the tooltip of it to sOptTable[tOpt]["what"]
       add 34 to tY
    end repeat
@@ -581,8 +581,8 @@ command FS.PlaceOpts
       set the visible of scrollbar ("Opt_" & tOpt) to tOn
       if tOn then
          set the topLeft of field ("OptL_" & tOpt) to kRightL & comma & tY
-         set the topLeft of scrollbar ("Opt_" & tOpt) to kRightL & comma & (tY + 18)
-         add 34 to tY
+         set the topLeft of scrollbar ("Opt_" & tOpt) to (kRightL + 90) & comma & (tY + 2)
+         add 24 to tY
       end if
    end repeat
 end FS.PlaceOpts
