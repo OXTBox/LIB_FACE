@@ -12,7 +12,18 @@ the looks to draw them in. Everything can be a face.
 | `livecode/lib_face.livecodescript` | `FaceKit.*`: the library (makers, looks); its API is in its header |
 | `tests/` | headless checks, run with `OXT-BEYOND/tests/oxt_headless.py --engine both tests/<file>` |
 | `samples/` | faces made by FaceKit (a sergeant, a robot, contact sheets) |
+| `presets/` | shared presets: a source + face + look + settings, one name (`FaceKit.PresetSegments`) |
+| `recipe.tsv` | the Maker's face controls (head, chin, eye width/height/distance/slant, mouth, lips) |
+| `OPTIONS.md` | every option a user can set, done and planned |
 | `PLAN.md` | where LIB_FACE is going |
+
+A game takes a preset in one line (same lines on both engines):
+
+```
+start using stack "<path>/LIB_FACE/livecode/lib_face.livecodescript"
+put FaceKit.PresetSegments(url ("file:<path>/LIB_FACE/presets/mesh_wren.preset.txt"), "<path>/LIB_FACE") into tLines
+-- tLines: x1,y1,x2,y2 in cells, one segment a line
+```
 
 ## The face format
 
