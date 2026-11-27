@@ -1,11 +1,12 @@
 look	what	opts
-blocks	every lit cell as a square (the raw block lines)	level,size,jitter
-lean	only where lit meets dark, straight runs joined	level,jitter
-smooth	a smooth outline through the cell centres (marching squares); bands > 1 = a contour map	level,bands,jitter
-scan	lit cells as horizontal scan lines	level,jitter
-columns	lit cells as vertical lines	level,jitter
-stitch	an X in every lit cell (cross stitch)	level,size,jitter
-plus	a + in every lit cell	level,size,jitter
-halftone	a diamond in every cell, as big as its value	size,jitter
-hatch	diagonal hatching, doubled where bright	level,jitter
-ridges	one line a row, lifted by each cell (ridge plot)	rise,jitter
+blocks	every lit cell as a square (the raw block lines)	level,size,jitter,mirror
+lean	only where lit meets dark, straight runs joined	level,jitter,mirror
+smooth	a smooth outline through the cell centres (marching squares); bands > 1 = a contour map	level,bands,jitter,mirror
+scan	lit cells as horizontal scan lines	level,jitter,mirror
+columns	lit cells as vertical lines	level,jitter,mirror
+stitch	an X in every lit cell (cross stitch)	level,size,jitter,mirror
+plus	a + in every lit cell	level,size,jitter,mirror
+halftone	a diamond in every cell, as big as its value	size,jitter,mirror
+hatch	diagonal hatching, doubled where bright	level,jitter,mirror
+ridges	one line a row, lifted by each cell (ridge plot)	rise,jitter,mirror
+joins	every lit cell a point, joined to its lit neighbours (pixel art as strokes)	level,jitter,mirror

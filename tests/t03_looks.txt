@@ -41,6 +41,12 @@ put "sources " & the number of lines of the keys of tSrc & ", segments " & tCoun
 put ck("same seed, same jitter", FaceKit.Segments(tSrc["maker"], "lean", tOpts) = FaceKit.Segments(tSrc["maker"], "lean", tOpts), true) & cr after tLog
 put ck("things differ by expression", FaceKit.Pareidolia("house", 1, "happy") is not FaceKit.Pareidolia("house", 1, "sad"), true) & cr after tLog
 put ck("lean is fewer lines than blocks", the number of lines of FaceKit.Segments(tSrc["maker"], "lean") < the number of lines of FaceKit.Segments(tSrc["maker"], "blocks"), true) & cr after tLog
+put ck("mirror left = symmetric", FaceKit.Mirror("1100" & cr & "1000", "left"), "1111" & cr & "1001") & cr after tLog
+put ck("mirror right", FaceKit.Mirror("10011" & cr & "00001", "right"), "11011" & cr & "10001") & cr after tLog
+put empty into tOpts
+put 1 into tOpts["mirror"]
+put ck("mirror opt changes the lines", FaceKit.Segments(tSrc["maker"], "lean", tOpts) is not empty, true) & cr after tLog
+put ck("joins on Wren: strokes", the number of lines of FaceKit.Segments(tSrc["file ttrpg_wren.txt"], "joins") > 50, true) & cr after tLog
 put FaceKit.Preview(FaceKit.Pareidolia("house", 1, "happy")) & cr & cr after tLog
 put FaceKit.Preview(FaceKit.Pareidolia("socket", 1, "surprised")) & cr & cr after tLog
 put tDepth & cr after tLog

@@ -26,10 +26,13 @@ script "lib_face"
 ## reads a cell as its digit / the grid's highest digit (0..1); "lit" = at least pOpts["level"].
 ##
 ## LOOKS (raw lines; every look answers line segments, so any engine can draw them):
-##   FaceKit.Looks()                       blocks,lean,smooth,scan,columns,stitch,plus,halftone,hatch,ridges
+##   FaceKit.Looks()                       blocks,lean,smooth,scan,columns,stitch,plus,halftone,hatch,ridges,joins
+##     (joins = every lit cell a point, joined to its lit neighbours: pixel art as strokes)
 ##   FaceKit.Segments(grid, look, opts)    one segment a line: x1,y1,x2,y2 in cells (0,0 = top left, y down)
 ##     opts (array, all optional): level 0.05..1 (0.5)  size 0.1..1 (0.8)  jitter 0..0.5 (0)
 ##                                 rise 0..3 (1.2, ridges)  bands 1..8 (1, smooth)  seed (any; the jitter's)
+##                                 mirror 0 off | 1 the left half, mirrored | 2 the right half, mirrored
+##   FaceKit.Mirror(grid, side)            side left | right: that half copied onto the other, flipped
 ##   The table looks.tsv (beside livecode/) says what each look is and which opts it uses.
 ##
 ## SOURCES (where a face comes from): a file of faces/ (any size), FaceKit.Grid (the maker),
@@ -44,7 +47,7 @@ constant kFaceCY = 15        -- the centre row of the head
 constant kFaceExpressions = "calm,happy,angry,sad,surprised,blink,shout1,shout2"
 constant kFaceTops = "none,hair,cap,campaign,antenna"
 
-constant kFaceLooks = "blocks,lean,smooth,scan,columns,stitch,plus,halftone,hatch,ridges"
+constant kFaceLooks = "blocks,lean,smooth,scan,columns,stitch,plus,halftone,hatch,ridges,joins"
 constant kFaceThings = "house,moon,socket,cloud,car,mug,tree,blob"
 constant kFaceThingExpr = "calm,happy,sad,surprised,angry"
 
@@ -705,6 +708,14 @@ end FaceKit.Looks
 -- the face in a look: one segment a line, x1,y1,x2,y2 in cells (0,0 = the grid's top left, y down)
 function FaceKit.Segments pGrid, pLook, pOpts
    local tV, tRows, tCols, tLevel, tSize, tOut, tBands, tK
+   switch round(FaceKit.Opt(pOpts, "mirror", 0, 2, 0))
+      case 1
+         put FaceKit.Mirror(pGrid, "left") into pGrid
+         break
+      case 2
+         put FaceKit.Mirror(pGrid, "right") into pGrid
+         break
+   end switch
    put FaceKit.Values(pGrid, tRows, tCols) into tV
    put FaceKit.Opt(pOpts, "level", 0.05, 1, 0.5) into tLevel
    put FaceKit.Opt(pOpts, "size", 0.1, 1, 0.8) into tSize
@@ -724,6 +735,9 @@ function FaceKit.Segments pGrid, pLook, pOpts
          break
       case "columns"
          put FaceKit.LookRuns(tV, tRows, tCols, tLevel, "columns") into tOut
+         break
+      case "joins"
+         put FaceKit.LookJoins(tV, tRows, tCols, tLevel) into tOut
          break
       case "ridges"
          put FaceKit.LookRidges(tV, tRows, tCols, FaceKit.Opt(pOpts, "rise", 0, 3, 1.2)) into tOut
@@ -951,3 +965,50 @@ function FaceKit.Jitter pSegs, pAmount, pSeed
    end repeat
    return tOut
 end FaceKit.Jitter
+
+-- every lit cell is a point at its centre, joined to its lit neighbours (right, down, and the
+-- diagonals where no square corner already joins them): thin pixel art becomes strokes
+function FaceKit.LookJoins pV, pRows, pCols, pLevel
+   local tR, tC, tOut, tX, tY
+   repeat with tR = 1 to pRows
+      repeat with tC = 1 to pCols
+         if not FaceKit.Lit(pV, tR, tC, pLevel) then next repeat
+         put tC - 0.5 into tX
+         put tR - 0.5 into tY
+         if FaceKit.Lit(pV, tR, tC + 1, pLevel) then put FaceKit.Seg(tX, tY, tX + 1, tY) after tOut
+         if FaceKit.Lit(pV, tR + 1, tC, pLevel) then put FaceKit.Seg(tX, tY, tX, tY + 1) after tOut
+         if FaceKit.Lit(pV, tR + 1, tC + 1, pLevel) then
+            if not FaceKit.Lit(pV, tR, tC + 1, pLevel) and not FaceKit.Lit(pV, tR + 1, tC, pLevel) then put FaceKit.Seg(tX, tY, tX + 1, tY + 1) after tOut
+         end if
+         if FaceKit.Lit(pV, tR + 1, tC - 1, pLevel) then
+            if not FaceKit.Lit(pV, tR, tC - 1, pLevel) and not FaceKit.Lit(pV, tR + 1, tC, pLevel) then put FaceKit.Seg(tX, tY, tX - 1, tY + 1) after tOut
+         end if
+         -- a lone point: a tiny cross so it shows
+         if not (FaceKit.Lit(pV, tR, tC - 1, pLevel) or FaceKit.Lit(pV, tR - 1, tC, pLevel) or FaceKit.Lit(pV, tR - 1, tC - 1, pLevel) or FaceKit.Lit(pV, tR - 1, tC + 1, pLevel) or FaceKit.Lit(pV, tR + 1, tC - 1, pLevel) or FaceKit.Lit(pV, tR + 1, tC + 1, pLevel) or FaceKit.Lit(pV, tR, tC + 1, pLevel) or FaceKit.Lit(pV, tR + 1, tC, pLevel)) then
+            put FaceKit.Seg(tX - 0.2, tY, tX + 0.2, tY) & FaceKit.Seg(tX, tY - 0.2, tX, tY + 0.2) after tOut
+         end if
+      end repeat
+   end repeat
+   return tOut
+end FaceKit.LookJoins
+
+-- one half copied onto the other, flipped: a face from any half (pSide left | right)
+function FaceKit.Mirror pGrid, pSide
+   local tLine, tOut, tN, tHalf, tI, tRow
+   replace numToChar(13) with empty in pGrid
+   repeat for each line tLine in pGrid
+      put the number of chars of tLine into tN
+      put tN div 2 into tHalf
+      put tLine into tRow
+      repeat with tI = 1 to tHalf
+         if pSide is "right" then
+            put char (tN + 1 - tI) of tLine into char tI of tRow
+         else
+            put char tI of tLine into char (tN + 1 - tI) of tRow
+         end if
+      end repeat
+      put tRow & cr after tOut
+   end repeat
+   delete the last char of tOut
+   return tOut
+end FaceKit.Mirror
