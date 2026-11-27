@@ -1024,10 +1024,11 @@ end FaceKit.Mirror
 -- The face's SKIN as a grid of lines; its FEATURES (eyes, brows, nose, mouth) cut out, each with
 -- its own smooth outline; the head one smooth outline. Which cells are skin:
 --   inside = every cell the outside cannot reach through unlit cells (the outside starts at the
---            grid's edge). The lit cells right against the outside are the head's rim (skin).
---   If most other inside cells are unlit (an outline face: the maker's, the TTRPG faces), the
---   unlit ones are skin and the lit ones are features. If most are lit (a solid thing: a socket,
---   a moon), the lit ones are skin and the holes are features.
+--            grid's edge).
+--   skin   = the RIM (the lit cells against the outside and every lit cell joined to them: an
+--            outline, hair, a hat, a solid thing) and the biggest unlit area inside (bare skin).
+--   features = every other piece inside: eyes, nose, mouth drawn in an outline face, holes cut
+--            into a solid thing. (A feature drawn touching the outline joins the rim.)
 -- Grid lines run through the cell centres every pStep cells and stop where the outlines cross
 -- (halfway to the next cell), so lines and outlines meet cleanly.
 function FaceKit.LookMesh pV, pRows, pCols, pLevel, pStep, pBulge
@@ -1056,31 +1057,20 @@ function FaceKit.LookMesh pV, pRows, pCols, pLevel, pStep, pBulge
          put tNR & comma & tNC & cr after tQ
       end repeat
    end repeat
-   -- the rim: lit cells right against the outside (one cell deep, so a brow or an eye that
-   -- touches the head's outline stays a feature; a thick outline gets a second line inside)
+   -- the rim: lit cells right against the outside, and every lit cell joined to them
+   put empty into tQ
    repeat with tR = 1 to pRows
       repeat with tC = 1 to pCols
          if not tLit[tR][tC] then next repeat
-         if FaceKit.MeshTouchesOut(tOut, tR, tC, pRows, pCols) then put true into tLitRim[tR][tC]
-      end repeat
-   end repeat
-   -- an outline face or a solid thing?
-   put 0 into tNLit
-   put 0 into tNDark
-   repeat with tR = 1 to pRows
-      repeat with tC = 1 to pCols
-         if tOut[tR][tC] is true then next repeat
-         if tLit[tR][tC] then
-            if tLitRim[tR][tC] is not true then
-               add 1 to tNLit
-            end if
-         else
-            add 1 to tNDark
+         if FaceKit.MeshTouchesOut(tOut, tR, tC, pRows, pCols) then
+            put true into tLitRim[tR][tC]
+            put tR & comma & tC & cr after tQ
          end if
       end repeat
    end repeat
-   put (tNLit > tNDark) into tSkinLit
-   -- a solid thing: all its lit cells are skin, not only the rim
+   put FaceKit.MeshFlood(tQ, tLitRim, tLit, true, pRows, pCols) into tLitRim
+   -- the bare skin: the biggest unlit area inside
+   put FaceKit.MeshBiggestDark(tLit, tOut, pRows, pCols) into tSkinLit
    put 1000 into tMinR
    put 0 into tMaxR
    put 1000 into tMinC
@@ -1098,7 +1088,7 @@ function FaceKit.LookMesh pV, pRows, pCols, pLevel, pStep, pBulge
          put max(tMaxR, tR) into tMaxR
          put min(tMinC, tC) into tMinC
          put max(tMaxC, tC) into tMaxC
-         if tLitRim[tR][tC] is true or (tLit[tR][tC] is tSkinLit) then
+         if tLitRim[tR][tC] is true or tSkinLit[tR][tC] is true then
             put true into tSkin[tR][tC]
             put 0 into tFeat[tR][tC]
          else
@@ -1165,3 +1155,49 @@ function FaceKit.BulgePoint pX, pY, pCX, pCY, pHW, pHH, pAmount
    put tV2 + pAmount * 0.10 * tU2 * tU2 * (1 - abs(tV2)) into tV2
    return (pCX + tU2 * pHW) & comma & (pCY + tV2 * pHH)
 end FaceKit.BulgePoint
+
+-- grows pMarked (true cells) from the queue through cells whose pLit is pWant (4 neighbours)
+function FaceKit.MeshFlood pQ, pMarked, pLit, pWant, pRows, pCols
+   local tI, tCell, tD, tNR, tNC
+   put 1 into tI
+   repeat while tI <= the number of lines of pQ
+      put line tI of pQ into tCell
+      add 1 to tI
+      repeat for each item tD in "-1 0,1 0,0 -1,0 1"
+         put item 1 of tCell + word 1 of tD into tNR
+         put item 2 of tCell + word 2 of tD into tNC
+         if tNR < 1 or tNR > pRows or tNC < 1 or tNC > pCols then next repeat
+         if pMarked[tNR][tNC] is true then next repeat
+         if pLit[tNR][tNC] is not pWant then next repeat
+         put true into pMarked[tNR][tNC]
+         put tNR & comma & tNC & cr after pQ
+      end repeat
+   end repeat
+   return pMarked
+end FaceKit.MeshFlood
+
+-- the biggest piece of unlit cells inside (not outside): [row][col] = true
+function FaceKit.MeshBiggestDark pLit, pOut, pRows, pCols
+   local tSeen, tBest, tBestN, tR, tC, tPiece, tN, tKey, tC2
+   put 0 into tBestN
+   repeat with tR = 1 to pRows
+      repeat with tC = 1 to pCols
+         if pLit[tR][tC] or pOut[tR][tC] is true or tSeen[tR][tC] is true then next repeat
+         put empty into tPiece
+         put true into tPiece[tR][tC]
+         put FaceKit.MeshFlood(tR & comma & tC & cr, tPiece, pLit, false, pRows, pCols) into tPiece
+         put 0 into tN
+         repeat for each key tKey in tPiece
+            add the number of lines of the keys of tPiece[tKey] to tN
+            repeat for each key tC2 in tPiece[tKey]
+               put true into tSeen[tKey][tC2]
+            end repeat
+         end repeat
+         if tN > tBestN then
+            put tN into tBestN
+            put tPiece into tBest
+         end if
+      end repeat
+   end repeat
+   return tBest
+end FaceKit.MeshBiggestDark
